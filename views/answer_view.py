@@ -18,7 +18,7 @@ def _get_context_summary(max_chars: int = 3500) -> str:
 
 def render_answer_view():
     """Renders the question input, mark weightage options, academic rubrics, and PDF generation."""
-    st.markdown("### **✍️ AI Exam Answer Studio**")
+    st.markdown("### **AI Exam Answer Studio**")
     st.caption("Generate structured, university-rubric answers calibrated by marks with direct A4 PDF export.")
 
     preset_q = st.session_state.pop("target_question", "")
@@ -47,21 +47,21 @@ def render_answer_view():
         subject_name = st.text_input("Subject / Module Name:", placeholder="e.g. Machine Learning")
 
     # ── Interactive Academic Rubric Toggles (Why this beats raw ChatGPT) ──
-    st.markdown("**🎯 University Scoring Boosters (Choose what to inject):**")
+    st.markdown("**University Scoring Boosters (Optional):**")
     r1, r2, r3 = st.columns(3)
     with r1:
-        inc_rubric = st.checkbox("📊 Marking Scheme Breakdown", value=True, help="Shows how marks are allocated by university evaluators.")
+        inc_rubric = st.checkbox("Marking Scheme Breakdown", value=True, help="Shows how marks are allocated by university evaluators.")
     with r2:
-        inc_mnemonic = st.checkbox("💡 Mnemonic / Memory Hook", value=True, help="Provides an easy acronym to remember all points in the exam hall.")
+        inc_mnemonic = st.checkbox("Mnemonic / Memory Hook", value=True, help="Provides an easy acronym to remember all points in the exam hall.")
     with r3:
-        inc_pitfalls = st.checkbox("⚠️ Pitfalls & Common Mistakes", value=True, help="Highlights frequent misconceptions where students lose marks.")
+        inc_pitfalls = st.checkbox("Pitfalls & Common Mistakes", value=True, help="Highlights frequent misconceptions where students lose marks.")
 
-    generate_btn = st.button("✨ Generate Model Answer", type="primary", use_container_width=True)
+    generate_btn = st.button("Generate Model Answer", type="primary", use_container_width=True)
 
     if generate_btn and question_text.strip():
         gemini = GeminiService(st.session_state.api_key)
         if not gemini.is_connected:
-            st.warning("⚠️ Please configure your Gemini API key in the top right menu.")
+            st.warning("Please configure your Gemini API key in the top right menu.")
             return
 
         ctx = ""
@@ -80,11 +80,11 @@ def render_answer_view():
             user_prompt += f"\n\nReference Material from Course Notes & Syllabus:\n{ctx}"
 
         if inc_rubric:
-            user_prompt += "\n\nInclude a section: '## 📋 Evaluator Marking Scheme' detailing marks distribution."
+            user_prompt += "\n\nInclude a section: '## Evaluator Marking Scheme' detailing marks distribution."
         if inc_mnemonic:
-            user_prompt += "\n\nInclude a section: '## 💡 Exam Hall Memory Trick' with a memorable acronym or mnemonic."
+            user_prompt += "\n\nInclude a section: '## Exam Hall Memory Trick' with a memorable acronym or mnemonic."
         if inc_pitfalls:
-            user_prompt += "\n\nInclude a section: '## ⚠️ Common Mistakes to Avoid' pointing out where students lose marks."
+            user_prompt += "\n\nInclude a section: '## Common Mistakes to Avoid' pointing out where students lose marks."
 
         with st.spinner("Drafting professor-grade model answer..."):
             answer = gemini.ask(user_prompt, system=system_instruction)
@@ -118,7 +118,7 @@ def render_answer_view():
                     subject=data["subject"]
                 )
                 st.download_button(
-                    label="📥 Download Model Answer as PDF",
+                    label="Download Model Answer as PDF",
                     data=pdf_bytes,
                     file_name=f"ExamAnswer_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
                     mime="application/pdf",
@@ -129,13 +129,13 @@ def render_answer_view():
 
         with col_mark:
             is_mastered = question_text in st.session_state.mastered_questions
-            if st.button("✅ Mark as Mastered for Exam" if not is_mastered else "🎉 Already in Mastered List", use_container_width=True):
+            if st.button("Mark as Mastered for Exam" if not is_mastered else "Already in Mastered List", use_container_width=True):
                 st.session_state.mastered_questions.add(question_text)
                 st.success("Added to your Mastered Questions list! Check the Readiness Meter in PYQ Trends.")
 
         # Interactive Self-Assessment Checklist (Active Recall)
         st.markdown("<br>", unsafe_allow_html=True)
-        with st.expander("📝 Student Self-Assessment Checklist (Test Your Recall)", expanded=True):
+        with st.expander("Student Self-Assessment Checklist (Test Your Recall)", expanded=True):
             st.caption("Check off items as you practice writing this answer on paper:")
             st.checkbox("1. Did I state the formal definition with exact technical terms?", key=f"sa_1_{question_text[:20]}")
             st.checkbox("2. Did I sketch the architecture/flowchart or block diagram?", key=f"sa_2_{question_text[:20]}")

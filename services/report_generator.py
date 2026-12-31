@@ -62,7 +62,7 @@ def generate_answer_pdf(question: str, answer: str, marks: str, subject: str = "
     # Header Bar
     hdr_data = [
         [
-            Paragraph("<b>🎓 ExamPrep AI</b>", styles["title"]),
+            Paragraph("<b>ExamPrep AI</b>", styles["title"]),
             Paragraph(f"<b>{marks.upper()} MODEL ANSWER</b><br/>{datetime.now().strftime('%d %B %Y')}", styles["subtitle"])
         ]
     ]

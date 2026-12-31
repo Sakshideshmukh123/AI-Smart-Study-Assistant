@@ -19,7 +19,7 @@ def render_footer():
         st.markdown(
             """
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span style="font-weight: 800; font-size: 1.05rem; color: #0F172A;">🎓 ExamPrep<span style="color: #0284C7;">AI</span></span>
+                <span style="font-weight: 800; font-size: 1.05rem; color: #0F172A;">ExamPrep<span style="color: #0284C7;">AI</span></span>
                 <span style="background: #F1F5F9; border: 1px solid #E2E8F0; color: #475569; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px;">The Student Exam Planner</span>
             </div>
             """,
@@ -30,7 +30,7 @@ def render_footer():
         st.markdown(
             """
             <div style="text-align: center; font-size: 0.85rem; color: #64748B;">
-                Crafted with ❤️ for university & engineering students worldwide.
+                Built for university and engineering students.
             </div>
             """,
             unsafe_allow_html=True
@@ -41,7 +41,7 @@ def render_footer():
             f"""
             <div style="text-align: right; font-size: 0.85rem;">
                 <a href="{GITHUB_REPO_URL}" target="_blank" style="text-decoration: none; color: #0284C7; font-weight: 700;">
-                    🐙 GitHub
+                    GitHub
                 </a>
                 <span style="color: #CBD5E1; margin: 0 0.4rem;">•</span>
                 <span style="color: #64748B;">MIT License</span>

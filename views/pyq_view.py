@@ -4,6 +4,7 @@ Previous Year Questions (PYQ) repetition analysis view with Interactive Exam Mas
 
 import streamlit as st
 from services.pyq_engine import run_pyq_analysis
+from views.navbar import navigate_to
 
 
 # Built-in quick recall summaries for high-frequency patterns
@@ -33,7 +34,7 @@ def get_quick_recall_tip(question_text: str) -> str:
 
 def render_pyq_view():
     """Renders question extraction, repetition filtering, and interactive mastery tracking."""
-    st.markdown("### **🔍 Past Year Question (PYQ) Trends & Exam Mastery**")
+    st.markdown("### **Past Year Question (PYQ) Trends & Exam Mastery**")
     st.caption("Pinpoint repeated questions across multiple university papers and track your mastery.")
 
     pyq_docs = st.session_state.documents["PYQ Papers"]
@@ -43,8 +44,8 @@ def render_pyq_view():
         st.markdown(
             """
             <div class='notice-info'>
-            ⚠️ No exam papers uploaded yet.<br/>
-            Go to <b>📂 Study Library</b> and click <b>🚀 Load Sample Dataset (1-Click)</b> to instantly test with 3 past papers!
+            No exam papers uploaded yet.<br/>
+            Go to <b>Study Library</b> and click <b>Load Sample Dataset (1-Click)</b> to instantly test with 3 past papers.
             </div>
             """,
             unsafe_allow_html=True
@@ -67,7 +68,7 @@ def render_pyq_view():
     <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 18px; padding: 1.25rem 1.6rem; margin-bottom: 1.5rem; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
             <div>
-                <span style="font-size: 0.82rem; font-weight: 700; color: #0284C7; text-transform: uppercase; letter-spacing: 0.5px;">🎯 Exam Readiness Meter</span>
+                <span style="font-size: 0.82rem; font-weight: 700; color: #0284C7; text-transform: uppercase; letter-spacing: 0.5px;">Exam Readiness Meter</span>
                 <h4 style="margin: 0.2rem 0 0 0; color: #0F172A; font-size: 1.25rem;">
                     {mastered_count} of {total_q} Questions Mastered ({readiness_pct}% Prepared)
                 </h4>
@@ -96,7 +97,7 @@ def render_pyq_view():
         )
     with c_right:
         st.markdown("<br>", unsafe_allow_html=True)
-        if st.button("🔄 Re-run Analysis", use_container_width=True):
+        if st.button("Re-run Analysis", use_container_width=True):
             with st.spinner("Re-analyzing question papers..."):
                 st.session_state.pyq_results = run_pyq_analysis(pyq_docs)
             st.rerun()
@@ -110,9 +111,9 @@ def render_pyq_view():
         is_mastered = q_text in st.session_state.mastered_questions
 
         if freq >= 3:
-            badge = "<span class='badge-priority badge-high'>🔥 High Priority (Repeated 3+ Years)</span>"
+            badge = "<span class='badge-priority badge-high'>High Priority (Repeated 3+ Years)</span>"
         elif freq == 2:
-            badge = "<span class='badge-priority badge-medium'>⚡ Medium Priority (Repeated 2 Years)</span>"
+            badge = "<span class='badge-priority badge-medium'>Medium Priority (Repeated 2 Years)</span>"
         else:
             badge = "<span class='badge-priority badge-low'>Standard (Appeared 1 Year)</span>"
 
@@ -120,10 +121,10 @@ def render_pyq_view():
         <div class="question-item-card" style="border-left-color: {'#059669' if is_mastered else '#0284C7'};">
             <div style="margin-bottom:0.4rem; display: flex; justify-content: space-between; align-items: center;">
                 <div>{badge} &nbsp; <small style="color:#64748B;">Appeared in {freq} of {item['total']} papers</small></div>
-                <div>{'<span style="color:#059669; font-weight:700; font-size:0.85rem;">✅ Mastered</span>' if is_mastered else '<span style="color:#64748B; font-size:0.82rem;">⏳ Revision Pending</span>'}</div>
+                <div>{'<span style="color:#059669; font-weight:700; font-size:0.85rem;">Mastered</span>' if is_mastered else '<span style="color:#64748B; font-size:0.82rem;">Revision Pending</span>'}</div>
             </div>
             <div style="font-weight:600;font-size:1.05rem;color:#0F172A;">{idx}. {q_text}</div>
-            <div style="font-size:0.83rem;color:#64748B;margin-top:0.45rem;">📄 Found in: {', '.join(item['appeared_in'])}</div>
+            <div style="font-size:0.83rem;color:#64748B;margin-top:0.45rem;">Found in: {', '.join(item['appeared_in'])}</div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -140,12 +141,13 @@ def render_pyq_view():
 
         with col_act2:
             # Send to Answer Studio
-            if st.button("✍️ Generate Model Answer", key=f"quick_ans_{idx}"):
+            if st.button("Generate Model Answer", key=f"quick_ans_{idx}"):
                 st.session_state["target_question"] = q_text
-                st.info("Question transferred! Go to **Answer Studio** from the top bar to customize marks & download PDF.")
+                navigate_to("Answers")
+                st.rerun()
 
         with col_act3:
             # Interactive Flashcard Active Recall
-            with st.expander("⚡ 60-Sec Active Recall Flashcard"):
+            with st.expander("60-Sec Active Recall Flashcard"):
                 st.markdown("**Key Exam Concepts to Recall:**")
                 st.markdown(get_quick_recall_tip(q_text))

@@ -4,27 +4,8 @@ Application configuration and styling constants for ExamPrep AI.
 
 # App branding
 APP_NAME = "ExamPrep AI"
-APP_TAGLINE = "The Student Exam Planner"
-APP_ICON = "🎓"
 APP_VERSION = "v2.4"
 GITHUB_REPO_URL = "https://github.com/Sakshideshmukh123/AI-Smart-Study-Assistant"
-
-# Color Palette (MyStudyLife inspired clean EdTech theme)
-COLORS = {
-    "primary": "#0284C7",        # Sky blue
-    "primary_dark": "#0369A1",
-    "primary_light": "#E0F2FE",
-    "accent": "#38BDF8",
-    "background": "#FAFCFE",
-    "card_bg": "#FFFFFF",
-    "border": "#E2E8F0",
-    "text_dark": "#0F172A",
-    "text_muted": "#64748B",
-    "text_body": "#334155",
-    "success": "#059669",
-    "warning": "#D97706",
-    "danger": "#DC2626",
-}
 
 # CSS Stylesheet
 CUSTOM_CSS = """
@@ -41,80 +22,176 @@ html, body, [class*="css"], .stApp {
 #MainMenu, footer, header { visibility: hidden; }
 .stDeployButton { display: none; }
 
-/* ── Top Header Navigation Bar ── */
-.app-header-bar {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 20px;
-    padding: 0.75rem 1.6rem;
-    margin-bottom: 1.8rem;
-    box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+/* ── Main container breathing room ── */
+.block-container {
+    padding-top: 0.75rem !important;
+    padding-bottom: 1.5rem !important;
+    max-width: 1280px !important;
 }
 
-.brand-text {
-    font-size: 1.55rem;
-    font-weight: 800;
-    color: #0F172A;
-    letter-spacing: -0.7px;
+/* ── Universal Website Header ── */
+.site-brand {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.65rem;
+    padding: 0.35rem 0;
 }
-.brand-text span {
-    color: #0284C7;
-}
-.brand-icon-sq {
-    background: linear-gradient(135deg, #0284C7, #38BDF8);
-    width: 38px;
-    height: 38px;
+.site-brand-mark {
+    width: 36px;
+    height: 36px;
     border-radius: 10px;
+    background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: white;
-    font-size: 1.25rem;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.28);
+    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+    flex-shrink: 0;
+}
+.site-brand-copy {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+}
+.site-brand-name {
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: -0.4px;
+}
+.site-brand-name span {
+    color: #0284C7;
+}
+.site-brand-sub {
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: #64748B;
+    letter-spacing: 0.15px;
+    margin-top: 2px;
 }
 
-.header-tag-pill {
-    background: #F0F9FF;
-    border: 1px solid #BAE6FD;
-    color: #0369A1;
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 0.2rem 0.6rem;
-    border-radius: 9999px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    margin-left: 0.4rem;
-}
-
-/* ── Top Menu Segmented Control ── */
+/* ── Underline-Style Global Navigation Links ── */
 [data-testid="stSegmentedControl"], [data-testid="stPills"] {
-    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
     justify-content: center !important;
+    gap: 0.35rem !important;
 }
 
 [data-testid="stSegmentedControl"] button, [data-testid="stPills"] button {
-    border-radius: 9999px !important;
-    font-weight: 600 !important;
-    font-size: 0.95rem !important;
-    padding: 0.45rem 1.2rem !important;
-    border: 1px solid transparent !important;
-    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
     color: #475569 !important;
-    transition: all 0.2s ease !important;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    padding: 0.65rem 0.85rem !important;
+    box-shadow: none !important;
+    transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease !important;
+    white-space: nowrap !important;
 }
 
 [data-testid="stSegmentedControl"] button:hover, [data-testid="stPills"] button:hover {
-    color: #0284C7 !important;
-    background-color: #F0F9FF !important;
+    color: #0F172A !important;
+    background: #F1F5F9 !important;
+    border-radius: 6px 6px 0 0 !important;
 }
 
 [data-testid="stSegmentedControl"] button[aria-selected="true"], [data-testid="stPills"] button[aria-selected="true"] {
-    background-color: #0284C7 !important;
+    color: #0284C7 !important;
+    background: transparent !important;
+    border-bottom: 2px solid #0284C7 !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+}
+
+/* ── Header Right Action Buttons ── */
+.site-header-anchor + div [data-testid="stPopover"] > button {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 0.95rem !important;
+    border-radius: 8px !important;
+    background: #0284C7 !important;
     color: #FFFFFF !important;
-    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3) !important;
+    border: 1px solid #0284C7 !important;
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 2px rgba(2, 132, 199, 0.2) !important;
+    transition: background-color 0.18s ease, transform 0.15s ease !important;
+}
+.site-header-anchor + div [data-testid="stPopover"] > button:hover {
+    background: #0369A1 !important;
+    border-color: #0369A1 !important;
+}
+
+/* ── Header Full Divider & Contextual Sub-bar ── */
+.site-header-border {
+    border-bottom: 1px solid #E2E8F0;
+    margin: 0.35rem 0 0 0;
+}
+
+.site-subbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.7rem 0.15rem 1.25rem 0.15rem;
+    font-size: 0.84rem;
+}
+.site-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.crumb-root { color: #64748B; font-weight: 500; }
+.crumb-sep { color: #CBD5E1; }
+.crumb-active { color: #0F172A; font-weight: 700; }
+.crumb-desc { color: #64748B; margin-left: 0.35rem; }
+
+.site-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+}
+.status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+/* ── Step number badge ── */
+.step-badge {
+    display: inline-block;
+    background: #E0F2FE;
+    color: #0369A1;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 0.6rem;
+}
+
+/* ── Agent highlight banner ── */
+.agent-banner {
+    background: linear-gradient(135deg, #F0F9FF 0%, #EEF2FF 100%);
+    border: 1.5px solid #BAE6FD;
+    border-radius: 20px;
+    padding: 1.6rem 2rem;
+    margin: 1.2rem 0;
 }
 
 /* ── Hero Section ── */
@@ -177,8 +254,9 @@ html, body, [class*="css"], .stApp {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 20px;
-    padding: 2rem;
-    margin-bottom: 1.25rem;
+    padding: 1.5rem 1.6rem;
+    margin-bottom: 0.75rem;
+    min-height: 155px;
     box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.03);
     transition: all 0.2s ease;
 }
@@ -321,6 +399,32 @@ html, body, [class*="css"], .stApp {
     font-size: 0.92rem;
     font-weight: 500;
     margin-bottom: 1.2rem;
+}
+
+/* ── Responsive Mobile Spacing ── */
+@media (max-width: 768px) {
+    .block-container {
+        padding-left: 0.85rem !important;
+        padding-right: 0.85rem !important;
+    }
+    .hero-container {
+        padding: 1.8rem 1.25rem !important;
+        border-radius: 20px !important;
+    }
+    .hero-main-title {
+        font-size: 1.95rem !important;
+        letter-spacing: -0.6px !important;
+    }
+    .hero-main-desc {
+        font-size: 0.98rem !important;
+    }
+    .crumb-desc {
+        display: none !important;
+    }
+    .card-saas {
+        min-height: auto !important;
+        padding: 1.2rem !important;
+    }
 }
 </style>
 """

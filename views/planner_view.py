@@ -13,7 +13,7 @@ from services.visualizer import generate_schedule_image, MATPLOTLIB_AVAILABLE
 
 def render_planner_view():
     """Renders the study planner form, generated schedule table, visual image card, and PDF."""
-    st.markdown("### **📅 Visual Study Planner**")
+    st.markdown("### **Visual Study Planner**")
     st.caption("Generate a structured day-by-day revision schedule with a phone-friendly visual image and A4 PDF.")
 
     # Interactive autofill helper
@@ -32,7 +32,7 @@ def render_planner_view():
 
     col_btn_fill, _ = st.columns([2.5, 4])
     with col_btn_fill:
-        if st.button("✨ Auto-fill Sample CS/ML Modules", help="Quickly populates 4 core university modules for testing."):
+        if st.button("Auto-fill Sample CS/ML Modules", help="Quickly populates 4 core university modules for testing."):
             st.session_state["preset_planner_subjs"] = (
                 "Supervised & Unsupervised Learning\n"
                 "K-Means Clustering & PCA\n"
@@ -60,7 +60,7 @@ def render_planner_view():
                 height=110
             )
 
-        submit_plan = st.form_submit_button("📅 Build Visual Study Plan", type="primary", use_container_width=True)
+        submit_plan = st.form_submit_button("Build Visual Study Plan", type="primary", use_container_width=True)
 
     if submit_plan:
         subjs = [s.strip() for s in subjects_input.split("\n") if s.strip()]
@@ -70,7 +70,7 @@ def render_planner_view():
 
         gemini = GeminiService(st.session_state.api_key)
         if not gemini.is_connected:
-            st.warning("⚠️ Please configure your Gemini API key in the top right menu.")
+            st.warning("Please configure your Gemini API key in the top right menu.")
             return
 
         days_until = (exam_date_val - datetime.today().date()).days
@@ -131,7 +131,7 @@ Requirements:
         plan_obj = st.session_state.study_plan
         st.markdown("<br>", unsafe_allow_html=True)
 
-        t_plan, t_img, t_pdf = st.tabs(["📋 Timetable Overview", "🖼️ Visual Schedule Image", "📄 Download A4 PDF"])
+        t_plan, t_img, t_pdf = st.tabs(["Timetable Overview", "Visual Schedule Image", "Download A4 PDF"])
 
         with t_plan:
             st.markdown(plan_obj["text"])
@@ -149,7 +149,7 @@ Requirements:
                 if img_data:
                     st.image(img_data, use_container_width=True, caption="Study Timetable Card — ExamPrep AI")
                     st.download_button(
-                        label="📥 Download Timetable Image (PNG)",
+                        label="Download Timetable Image (PNG)",
                         data=img_data,
                         file_name="StudySchedule.png",
                         mime="image/png"
@@ -166,7 +166,7 @@ Requirements:
                     plan_obj["days_left"]
                 )
                 st.download_button(
-                    label="📥 Download Timetable (PDF)",
+                    label="Download Timetable (PDF)",
                     data=pdf_doc,
                     file_name="ExamStudyPlan.pdf",
                     mime="application/pdf"

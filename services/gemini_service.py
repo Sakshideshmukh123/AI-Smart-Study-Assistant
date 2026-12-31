@@ -33,7 +33,7 @@ class GeminiService:
         Fast synchronous generation with automatic model fallback.
         """
         if not self.is_connected:
-            return "⚠️ Please configure your Google Gemini API key to use AI features."
+            return "Please configure your Google Gemini API key to use AI features."
 
         models_to_try = [model, "gemini-2.5-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]
         last_error = None
@@ -53,14 +53,14 @@ class GeminiService:
                 last_error = e
                 continue
 
-        return f"❌ AI Generation Error: {last_error}"
+        return f"AI Generation Error: {last_error}"
 
     def ask_stream(self, prompt: str, system: str = "", model: str = "gemini-2.5-flash") -> Generator[str, None, None]:
         """
         High-speed streaming generator for live typing effect.
         """
         if not self.is_connected:
-            yield "⚠️ Please configure your Google Gemini API key to use AI features."
+            yield "Please configure your Google Gemini API key to use AI features."
             return
 
         models_to_try = [model, "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"]
@@ -79,4 +79,4 @@ class GeminiService:
             except Exception:
                 continue
 
-        yield "❌ Error: Could not generate streaming response. Please verify your API key."
+        yield "Error: Could not generate streaming response. Please verify your API key."
