@@ -5,6 +5,7 @@ A4 PDF report generator using ReportLab for model answers and study timetables.
 import io
 import re
 from datetime import datetime
+from xml.sax.saxutils import escape
 
 try:
     from reportlab.lib.pagesizes import A4
@@ -17,6 +18,11 @@ try:
     REPORTLAB_AVAILABLE = True
 except ImportError:
     REPORTLAB_AVAILABLE = False
+
+
+def _markup(text) -> str:
+    """Escape text for ReportLab, then apply **bold**."""
+    return re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", escape(str(text)))
 
 
 def _get_base_styles():
@@ -63,7 +69,7 @@ def generate_answer_pdf(question: str, answer: str, marks: str, subject: str = "
     hdr_data = [
         [
             Paragraph("<b>ExamPrep AI</b>", styles["title"]),
-            Paragraph(f"<b>{marks.upper()} MODEL ANSWER</b><br/>{datetime.now().strftime('%d %B %Y')}", styles["subtitle"])
+            Paragraph(f"<b>{escape(marks.upper())} MODEL ANSWER</b><br/>{datetime.now().strftime('%d %B %Y')}", styles["subtitle"])
         ]
     ]
     t = Table(hdr_data, colWidths=[11 * cm, 6 * cm])
@@ -75,12 +81,12 @@ def generate_answer_pdf(question: str, answer: str, marks: str, subject: str = "
     story.append(HRFlowable(width="100%", thickness=1.5, color=brand_blue, spaceAfter=12))
 
     if subject:
-        story.append(Paragraph(f"<b>Subject / Module:</b> {subject}", styles["subtitle"]))
+        story.append(Paragraph(f"<b>Subject / Module:</b> {escape(subject)}", styles["subtitle"]))
         story.append(Spacer(1, 0.2 * cm))
 
     # Question Box
     story.append(Paragraph("EXAMINATION QUESTION", styles["section"]))
-    q_box = Table([[Paragraph(question, styles["question"])]], colWidths=[17 * cm])
+    q_box = Table([[Paragraph(escape(question), styles["question"])]], colWidths=[17 * cm])
     q_box.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), card_bg),
         ('BOX', (0, 0), (-1, -1), 1, brand_blue),
@@ -101,13 +107,13 @@ def generate_answer_pdf(question: str, answer: str, marks: str, subject: str = "
             continue
         if line.startswith("## ") or line.startswith("### "):
             header_text = line.lstrip("#").strip()
-            story.append(Paragraph(f"<b>{header_text}</b>", styles["section"]))
+            story.append(Paragraph(f"<b>{escape(header_text)}</b>", styles["section"]))
         elif line.startswith("- ") or line.startswith("• "):
             text = line[2:].strip()
-            clean = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
+            clean = _markup(text)
             story.append(Paragraph(f"• {clean}", styles["bullet"]))
         else:
-            clean = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", line)
+            clean = _markup(line)
             story.append(Paragraph(clean, styles["body"]))
 
     story.append(Spacer(1, 0.8 * cm))
@@ -118,9 +124,35 @@ def generate_answer_pdf(question: str, answer: str, marks: str, subject: str = "
     return buf.getvalue()
 
 
-def generate_plan_pdf(plan_text: str, subjects: list, exam_date, days_left: int) -> bytes:
+def generate_note_pdf(title: str, content: str, sources: list[str]) -> bytes:
+    """A study note as an A4 PDF. Raises ValueError for writing systems the built-in fonts cannot show."""
+    try:
+        f"{title}{content}{''.join(sources)}".encode("cp1252")
+    except UnicodeEncodeError as exc:
+        raise ValueError("The PDF fonts cannot show some of these characters.") from exc
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm, title=title)
+    styles = _get_base_styles()
+    story = [Paragraph(escape(title), styles["title"]), HRFlowable(width="100%", thickness=1, color=rl_colors.HexColor("#0284C7"), spaceAfter=10)]
+    for line in map(str.strip, content.splitlines()):
+        if line.startswith("#"):
+            story.append(Paragraph(escape(line.lstrip("#").strip()), styles["section"]))
+        elif line[:2] in ("- ", "* "):
+            story.append(Paragraph(f"• {_markup(line[2:])}", styles["bullet"]))
+        elif line:
+            story.append(Paragraph(_markup(line), styles["body"]))
+    if sources:
+        story.append(Paragraph("Sources", styles["section"]))
+        story += [Paragraph(f"• {escape(source)}", styles["bullet"]) for source in sources]
+    doc.build(story)
+    return buf.getvalue()
+
+
+def generate_plan_pdf(
+    plan_text: str, subjects: list, exam_date=None, days_left: int = 0, title: str = "Master Study Timetable"
+) -> bytes:
     """
-    Creates an A4 study timetable PDF.
+    Creates an A4 study timetable PDF. Leave out exam_date for documents that are not timetables.
     """
     if not REPORTLAB_AVAILABLE:
         return b""
@@ -141,14 +173,15 @@ def generate_plan_pdf(plan_text: str, subjects: list, exam_date, days_left: int)
     styles = _get_base_styles()
     story = []
 
-    date_str = exam_date.strftime('%d %B %Y') if hasattr(exam_date, 'strftime') else str(exam_date)
-    story.append(Paragraph("<b>ExamPrep AI — Master Study Timetable</b>", styles["title"]))
-    story.append(Paragraph(f"Target Exam Date: {date_str} &nbsp;|&nbsp; Days Remaining: {days_left} Days", styles["subtitle"]))
+    story.append(Paragraph(f"<b>ExamPrep AI — {escape(title)}</b>", styles["title"]))
+    if exam_date:
+        date_str = exam_date.strftime('%d %B %Y') if hasattr(exam_date, 'strftime') else str(exam_date)
+        story.append(Paragraph(f"Target Exam Date: {escape(date_str)} &nbsp;|&nbsp; Days Remaining: {days_left} Days", styles["subtitle"]))
     story.append(Spacer(1, 0.3 * cm))
     story.append(HRFlowable(width="100%", thickness=1.5, color=brand_blue, spaceAfter=10))
 
     subj_str = ", ".join(subjects) if subjects else "All Modules"
-    story.append(Paragraph(f"<b>Target Subjects:</b> {subj_str}", styles["body"]))
+    story.append(Paragraph(f"<b>Target Subjects:</b> {escape(subj_str)}", styles["body"]))
     story.append(Spacer(1, 0.3 * cm))
 
     for line in plan_text.split("\n"):
@@ -157,14 +190,14 @@ def generate_plan_pdf(plan_text: str, subjects: list, exam_date, days_left: int)
             story.append(Spacer(1, 0.1 * cm))
             continue
         if line.startswith("#"):
-            story.append(Paragraph(f"<b>{line.lstrip('#').strip()}</b>", styles["section"]))
+            story.append(Paragraph(f"<b>{escape(line.lstrip('#').strip())}</b>", styles["section"]))
         else:
-            clean = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", line)
+            clean = _markup(line)
             story.append(Paragraph(clean, styles["body"]))
 
     story.append(Spacer(1, 0.6 * cm))
     story.append(HRFlowable(width="100%", thickness=0.5, color=border_c, spaceAfter=6))
-    story.append(Paragraph("Generated by ExamPrep AI · Smart Student Timetable", styles["subtitle"]))
+    story.append(Paragraph("Generated by ExamPrep AI", styles["subtitle"]))
 
     doc.build(story)
     return buf.getvalue()

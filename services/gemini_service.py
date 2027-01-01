@@ -12,6 +12,17 @@ except ImportError:
     GEMINI_AVAILABLE = False
 
 
+# Tried in order until one of them answers.
+# The first one answers in a few seconds. gemini-2.5-flash is closed to new Google accounts.
+TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]
+AGENT_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+TIMEOUT = 45_000  # milliseconds for one model, so that a slow one is given up
+
+
+class GeminiError(RuntimeError):
+    """Gemini could not produce a result. Never show or save this as generated content."""
+
+
 class GeminiService:
     """Manages Gemini client initialization, prompt routing, and streaming."""
 
@@ -20,7 +31,7 @@ class GeminiService:
         self._client = None
         if self.api_key and GEMINI_AVAILABLE:
             try:
-                self._client = genai.Client(api_key=self.api_key)
+                self._client = genai.Client(api_key=self.api_key, http_options={"timeout": TIMEOUT, "retry_options": {"attempts": 1}})
             except Exception:
                 self._client = None
 
@@ -28,17 +39,18 @@ class GeminiService:
     def is_connected(self) -> bool:
         return self._client is not None
 
-    def ask(self, prompt: str, system: str = "", model: str = "gemini-2.5-flash") -> str:
+    def ask(self, prompt: str, system: str = "") -> str:
         """
         Fast synchronous generation with automatic model fallback.
+
+        Raises GeminiError if no model returns text.
         """
         if not self.is_connected:
-            return "Please configure your Google Gemini API key to use AI features."
+            raise GeminiError("Add a Gemini API key to use AI features.")
 
-        models_to_try = [model, "gemini-2.5-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]
         last_error = None
 
-        for m in models_to_try:
+        for m in TEXT_MODELS:
             try:
                 kwargs = {
                     "model": m,
@@ -48,25 +60,27 @@ class GeminiService:
                 if system:
                     kwargs["system_instruction"] = system
                 response = self._client.interactions.create(**kwargs)
-                return response.output_text or "(No output generated)"
+                if response.output_text:
+                    return response.output_text
+                last_error = "the model returned an empty reply"
             except Exception as e:
                 last_error = e
                 continue
 
-        return f"AI Generation Error: {last_error}"
+        raise GeminiError(f"Gemini could not complete the request: {last_error}")
 
-    def ask_stream(self, prompt: str, system: str = "", model: str = "gemini-2.5-flash") -> Generator[str, None, None]:
+    def ask_stream(self, prompt: str, system: str = "") -> Generator[str, None, None]:
         """
         High-speed streaming generator for live typing effect.
         """
         if not self.is_connected:
-            yield "Please configure your Google Gemini API key to use AI features."
-            return
+            raise GeminiError("Add a Gemini API key to use AI features.")
 
-        models_to_try = [model, "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"]
+        last_error = None
+        started = False
         full_prompt = f"System: {system}\n\nTask: {prompt}" if system else prompt
 
-        for m in models_to_try:
+        for m in TEXT_MODELS:
             try:
                 stream = self._client.models.generate_content_stream(
                     model=m,
@@ -74,9 +88,14 @@ class GeminiService:
                 )
                 for chunk in stream:
                     if chunk.text:
+                        started = True
                         yield chunk.text
-                return
-            except Exception:
-                continue
+                if started:
+                    return
+                last_error = "the model returned an empty reply"
+            except Exception as e:
+                last_error = e
+                if started:
+                    break  # Another model would repeat the text already sent.
 
-        yield "Error: Could not generate streaming response. Please verify your API key."
+        raise GeminiError(f"Gemini could not complete the request: {last_error}")

@@ -3,24 +3,19 @@ Autonomous AI Agent view — plain-English step tracking for students and facult
 with optional technical details for evaluators.
 """
 
+import html
+
 import streamlit as st
-from services.agent_service import run_exam_agent
+from services.agent_service import TOOL_LABELS, run_exam_agent, summarize_result
 from views.navbar import navigate_to
 
 
 DEMO_GOALS = [
     ("Find repeats & build a 7-day plan", "Check my uploaded files, find the most repeated PYQ questions, and build a 7-day study plan."),
     ("Summarize K-Means from my notes", "Search my uploaded syllabus and notes for K-Means and summarize what I need to study."),
+    ("Quiz me on my weak spots", "Rank my syllabus topics by past papers, then make a 5-question practice quiz on the most important one."),
     ("Write a 10-mark answer PDF", "Find my highest-frequency PYQ question, write a 10-mark model answer, and save it as a PDF."),
 ]
-
-FRIENDLY_TOOL_NAMES = {
-    "list_uploaded_documents": "Checked your Study Library",
-    "analyze_pyq_papers": "Analyzed past question papers for repeats",
-    "search_study_materials": "Searched your syllabus & notes",
-    "save_model_answer_pdf": "Prepared your printable Model Answer PDF",
-    "create_study_schedule": "Built your visual Timetable & Study Plan PDF",
-}
 
 
 def _apply_agent_updates(updates: dict):
@@ -47,27 +42,6 @@ def _apply_agent_updates(updates: dict):
         }
 
 
-def _summarize_result(tool_name: str, result: dict) -> str:
-    """Turns a raw tool result dict into a short sentence a non-technical reader understands."""
-    if "error" in result:
-        return result["error"]
-    if tool_name == "list_uploaded_documents":
-        return f"Found {result.get('total_files', 0)} uploaded file(s) in your Study Library."
-    if tool_name == "analyze_pyq_papers":
-        return (
-            f"Scanned {result.get('total_papers', 0)} paper(s) and found "
-            f"{result.get('total_unique_questions', 0)} unique questions."
-        )
-    if tool_name == "search_study_materials":
-        count = len(result.get("matches", []))
-        return f"Found {count} matching line(s) for “{result.get('keyword', '')}”."
-    if tool_name == "save_model_answer_pdf":
-        return f"Saved a {result.get('marks', '')} model answer PDF."
-    if tool_name == "create_study_schedule":
-        return f"Created a {result.get('days_planned', 0)}-day timetable (PNG + PDF ready)."
-    return "Completed."
-
-
 def render_agent_view():
     """Renders the goal input, plain-English agent steps, and generated downloads."""
     st.markdown("### **AI Study Agent**")
@@ -92,7 +66,7 @@ def render_agent_view():
         st.markdown("<div style='height: 0.8rem;'></div>", unsafe_allow_html=True)
 
     st.markdown("**Quick examples (click to fill):**")
-    g_cols = st.columns(3)
+    g_cols = st.columns(len(DEMO_GOALS))
     for i, (col, (label, prompt_text)) in enumerate(zip(g_cols, DEMO_GOALS)):
         with col:
             if st.button(label, key=f"demo_goal_{i}", use_container_width=True):
@@ -107,18 +81,37 @@ def render_agent_view():
 
     run_btn = st.button("Start AI Agent", type="primary", use_container_width=True)
 
+    conversation = st.session_state.setdefault("agent_conversation", [])
+
     if run_btn:
         if not goal.strip():
             st.warning("Please type a goal or click one of the quick examples above.")
             return
-        with st.spinner("Working on your goal step by step..."):
+        with st.status("Working on your goal step by step...", expanded=True) as progress:
+            def show_step(step):
+                progress.write(f"{TOOL_LABELS.get(step['tool'], step['tool'])}: {summarize_result(step['tool'], step['result'])}")
+
             result = run_exam_agent(
                 goal=goal.strip(),
                 api_key=st.session_state.api_key,
                 documents=st.session_state.documents,
+                previous=conversation,
+                on_step=show_step,
             )
+            failed = bool(result.get("error"))
+            progress.update(label="Stopped by an error" if failed else "Finished", state="error" if failed else "complete", expanded=False)
+        if result["mode"] == "gemini" and not failed:
+            conversation.append({"goal": goal.strip(), "answer": result["final_text"]})
         st.session_state.agent_last_run = result
         _apply_agent_updates(result.get("state_updates", {}))
+
+    if conversation:
+        c_note, c_new = st.columns([4, 1.5], vertical_alignment="center")
+        c_note.caption(f"The agent remembers this conversation ({len(conversation)} request(s)), so you can ask follow-ups.")
+        if c_new.button("New conversation", use_container_width=True):
+            st.session_state.agent_conversation = []
+            st.session_state.agent_last_run = None
+            st.rerun()
 
     last_run = st.session_state.get("agent_last_run")
     if not last_run:
@@ -136,7 +129,7 @@ def render_agent_view():
             "<b>Connect AI</b> in the header to enable full LLM reasoning and custom essay answers.</div>",
             unsafe_allow_html=True,
         )
-    else:
+    elif not last_run.get("error"):
         st.markdown(
             "<div class='notice-success'><b>Mode: Live Gemini AI Agent</b> — "
             "Gemini autonomously planned and invoked the tools below.</div>",
@@ -148,8 +141,8 @@ def render_agent_view():
     if trace:
         st.markdown(f"#### **What the AI Agent Did ({len(trace)} step(s))**")
         for idx, step in enumerate(trace, 1):
-            friendly_title = FRIENDLY_TOOL_NAMES.get(step["tool"], step["tool"])
-            summary = _summarize_result(step["tool"], step["result"])
+            friendly_title = TOOL_LABELS.get(step["tool"], step["tool"])
+            summary = summarize_result(step["tool"], step["result"])
             st.markdown(
                 f"""
                 <div class="question-item-card" style="padding:0.9rem 1.2rem; margin-bottom:0.55rem;">
@@ -157,7 +150,7 @@ def render_agent_view():
                         Step {idx}: {friendly_title}
                     </div>
                     <div style="color:#475569; font-size:0.88rem; margin-top:0.2rem;">
-                        {summary}
+                        {html.escape(summary)}
                     </div>
                 </div>
                 """,
@@ -178,13 +171,23 @@ def render_agent_view():
     # ── Final Response ──
     if last_run.get("final_text"):
         st.markdown("#### **Summary for You**")
-        st.markdown(
-            f"<div class='model-answer-view'>{last_run['final_text']}</div>",
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown(last_run["final_text"])
+
+    updates = last_run.get("state_updates", {})
+
+    # ── Practice Quiz ──
+    if updates.get("practice_quiz"):
+        st.markdown("#### **Practice Quiz**")
+        for number, q in enumerate(updates["practice_quiz"], 1):
+            with st.container(border=True):
+                st.markdown(f"**{number}.**")
+                st.text(q["question"])
+                st.text("\n".join(f"{letter}. {option}" for letter, option in zip("ABCD", q["options"])))
+                with st.expander("Show answer"):
+                    st.text(f"{'ABCD'[q['answer']]}. {q['options'][q['answer']]}\n{q['explanation']}\n{q['document']}, page {q['page']}")
 
     # ── Generated Downloads ──
-    updates = last_run.get("state_updates", {})
     ans = updates.get("generated_answer")
     plan = updates.get("study_plan")
 

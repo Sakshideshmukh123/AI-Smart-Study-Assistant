@@ -1,102 +1,177 @@
-# 🎓 ExamPrep AI — Smart University Exam Preparation Platform
+# ExamPrep AI
 
-An intelligent, full-stack university exam assistant built with **Streamlit**, **Google Gemini AI**, **ReportLab**, and **Matplotlib**. 
+**Exam preparation for engineering students**
 
-Designed to streamline revision by identifying question trends across past year papers, generating marks-calibrated model answers with 1-click A4 PDF export, and creating automated visual study timetables.
+*Know what your exams ask, and practise it.*
 
----
+ExamPrep AI is a study and teaching assistant for university students and faculty. This repository contains the original Streamlit app, a new React website, the API behind it, and the plan for turning it into a multi-agent platform.
 
-## ✨ Features
+## What makes it different
 
-- 📂 **Study Materials Library**: Upload and organize course documents across **Syllabus**, **PYQ Papers**, and **Faculty Notes** with live text previews.
-- 🔍 **PYQ Trends Analyzer**: Pattern-matches and normalizes questions across multiple exam papers to highlight high-frequency, repeated topics with priority badges.
-- ✍️ **AI Model Answer Studio**: Generates structured, professor-grade answers calibrated for **2 Marks**, **5 Marks**, or **10 Marks**. One-click export to printable **A4 PDF**.
-- 📅 **Visual Study Planner**: Builds day-by-day revision timetables based on target exam dates and available study hours, exporting to:
-  - 🖼️ **Visual Schedule Card (PNG)**: Clean lockscreen-friendly schedule.
-  - 📄 **A4 Master Timetable (PDF)**: Printable revision roadmap.
+Most study tools wait for a question. The **Exam Evidence Map** shows what to study next and proves why. It connects every syllabus topic to the past questions that asked it and the notes that explain it, with the file and page for each. Faculty use the same map to find topics their papers never test.
 
----
+The **Exam Coach** turns that evidence into a plan. Seven agents work as a team, built with LangGraph: a supervisor decides who works next, and a reviewer sends the plan back when it skips a topic that papers ask. **Practice quizzes** made from the student's own notes then change the next plan, so the app keeps learning what the student needs.
 
-## 🏗️ Project Architecture
+All of this runs without AI or an API key, except the AI Tutor. The question matching is [measured](docs/MATCHING_EVALUATION.md).
 
-The project follows a clean, decoupled modular structure designed for maintainability and scalability:
+## What works today
 
-```
-ExamPrep-AI/
-├── app.py                      # Main application orchestrator & router
-├── config.py                   # Global constants, theme tokens, and custom CSS
-├── requirements.txt            # Project dependencies
-├── services/                   # Core business logic and rendering engines
-│   ├── __init__.py
-│   ├── gemini_service.py       # Google Gemini SDK wrapper & model routing
-│   ├── pdf_parser.py           # PDF text extraction and page counting
-│   ├── pyq_engine.py           # Question parsing, regex normalization & ranking
-│   ├── report_generator.py     # ReportLab A4 PDF generator (answers & plans)
-│   └── visualizer.py           # Matplotlib timetable card visualizer
-└── views/                      # UI view components
-    ├── __init__.py
-    ├── navbar.py               # Top navigation bar & API key modal
-    ├── home_view.py            # Overview dashboard & metric highlights
-    ├── library_view.py         # File upload dropzones & management
-    ├── pyq_view.py             # PYQ repetition trends & filters
-    ├── answer_view.py          # AI answer generator & PDF export
-    └── planner_view.py         # Timetable generation & visual exports
-```
+**The student workspace** in the React website:
 
----
+- **Subjects:** 82 core theory subjects from the published NEP syllabus of Sant Gadge Baba Amravati University (SGBAU), for nine branches, by semester, with units and topics. Semesters I to VI are included, and I to V for Electrical. Students can edit them or create their own. The lists are in `frontend/src/lib/` (`semesters.js`, `syllabusCommon.js`, `syllabusBranches.js`). This app is not run by the university.
+- **Video Lectures:** 71 free YouTube playlists for 77 subjects, played inside the app, with 711 topics linked to a matching lecture. The links are in `frontend/src/lib/videos.json`. Channels can remove videos, so check the list from time to time.
+- **Placement Prep:** an aptitude test and a technical assessment without AI, and a group discussion, project, technical, managerial and HR round with Gemini, based on the student's resume. Each round ends with an analysis, and one page joins them into weak areas and a practice plan.
+- **Streaks and Rewards:** points, levels and badges, counted from the activity log.
+- **Study Material:** PDF, DOCX and TXT files for each subject, with upload progress, preview and search.
+- **Past Papers:** which topics the papers ask and the notes cover, with the proof. A subject's own topics are used until a syllabus is uploaded.
+- **Quizzes and Progress:** questions from the student's notes, review of mistakes, and the level in each topic.
+- **Ask AI:** questions, explanations, summaries, short notes and exam questions from the student's own files, with sources. Without documents, Gemini answers from general knowledge, and the reply says so.
+- **Notes:** Markdown, saving while you type, and export as Markdown or PDF.
+- **Dashboard:** four figures, a suggested next step from fixed rules, subjects and recent results.
+- **Accounts:** email and Google sign-in with Supabase, and a separate workspace for each role.
 
-## 🚀 Quickstart
+Goals, planner, focus timer, bookmarks, activity timeline, Study Agent, Exam Coach, roadmap and revision are built but **switched off**: nothing links to them, and their address still works. To bring one back, move its line from `hidden` to `items` in `frontend/src/workspace/nav.js`. Faculty accounts keep their pages, but the public website is for students only.
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/your-username/ExamPrep-AI.git
-cd ExamPrep-AI
-```
+Across the project:
 
-### 2. Create and activate a virtual environment
-```bash
+- **Exam Evidence Map:** in the React website, for students and faculty.
+- **Exam Coach:** a live view of the agent team, with a day-by-day plan and a quiz.
+- **Quizzes and progress:** marked by the server, with the sentence that proves each answer.
+- **Library (Streamlit):** upload syllabus, notes and past papers as PDFs.
+- **PYQ Trends:** extract exam questions and count repeats across papers, including reworded ones.
+- **Answers:** write 2, 5 or 10 mark answers with Gemini and export them as PDF.
+- **Planner:** create a study timetable with Gemini and export it as PDF or PNG.
+- **AI Agent:** give one goal and let Gemini choose from seven tools: list files, analyse papers, search notes, rank topics, make a quiz, write an answer PDF and build a timetable. The Streamlit page shows each step live and remembers the conversation. Without a key, a simpler rule-based mode runs instead.
+- **Faculty hub:** exam blueprints and a basic syllabus check.
+- **React website:** a landing page, plus student and faculty workspaces.
+- **API:** everything the React website shows, private to each user. The Streamlit app does not yet.
+- **Admin page:** user roles and accounts (Streamlit app only).
+
+## What does not work yet
+
+- RAG with embeddings, the AI Tutor chat page, classrooms and the faculty dashboard are **planned, not built**. The AI Study Workspace finds passages by shared words, so it is weaker for text that does not use spaces or Latin letters.
+- Only the mock interview questions, group discussion and scoring have been tried with a real Gemini key. Automated tests use a stand-in. Run `try_agent.py` to check the AI Agent with your key.
+- Sign-in in the React website and the PostgreSQL migration are tested with stand-ins, not yet with a real account or server.
+- PowerPoint files are not supported. PDF export of notes supports Latin text only. Use Markdown for other scripts.
+- The limit on AI requests is kept in memory, so it restarts with the API and counts separately in each server process.
+- Cancelling an AI request stops the wait in the browser. Gemini may still finish it and count it.
+- In the Streamlit app, documents, answers and plans are lost when the page is refreshed.
+- Questions are matched by shared words, so some links are missed. See the [evaluation](docs/MATCHING_EVALUATION.md).
+- Mock interviews judge text only, not voice or body language. Spoken answers depend on the browser.
+- The technical assessment has multiple choice questions only. It does not run code.
+- Scanned PDFs are not supported.
+
+## Run it
+
+You need Python 3.12. The commands are for Windows PowerShell, in this folder.
+
+```powershell
 python -m venv venv
-
-# Windows (PowerShell)
-.\venv\Scripts\Activate.ps1
-
-# Linux / macOS
-source venv/bin/activate
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-### 3. Install dependencies
-```bash
-pip install -r requirements.txt
+Open http://localhost:8501. On macOS or Linux, use `venv/bin/python` instead.
+
+To try it quickly, open **Library** and click **Load Sample Dataset**. The library, question analysis and rule-based agent need no keys.
+
+### Run the API (optional)
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\venv\Scripts\python.exe -m uvicorn backend.app.main:create_app --factory --reload
 ```
 
-### 4. Configure Gemini API Key (Optional)
-You can set your API key as an environment variable or enter it directly within the web app:
-```bash
-# Windows (PowerShell)
-$env:GEMINI_API_KEY = "your-api-key"
+Open http://localhost:8000/docs for the interactive documentation. The API reads the Supabase settings you already entered for the app, and saves documents in a local SQLite file under `data/`. Every route except the health and status checks needs a Supabase access token, unless the development preview below is on.
 
-# Linux / macOS
-export GEMINI_API_KEY="your-api-key"
+The API updates a local SQLite database when it starts. Existing documents and quiz results are kept.
+
+To use PostgreSQL or Supabase instead, create the tables with one command, and then start the API with the same `DATABASE_URL`:
+
+```powershell
+$env:DATABASE_URL = "postgresql://user:password@host:5432/postgres"
+.\venv\Scripts\python.exe -m alembic upgrade head
 ```
-> *Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).*
 
-### 5. Launch the application
-```bash
-streamlit run app.py
+Make a backup first if the database already has data. This change cannot be undone with a command. Original files are saved on the API's disk (`UPLOAD_DIR`), so include that folder in backups.
+
+### Run the React website
+
+You need Node.js 22.12 or newer, and the API packages from the step above. Use two terminals, both starting in this folder.
+
+Terminal 1, the API with the development preview on:
+
+```powershell
+$env:DEV_PREVIEW = "true"
+.\venv\Scripts\python.exe -m uvicorn backend.app.main:create_app --factory --port 8000
 ```
-Open your browser at `http://localhost:8501`.
 
----
+Terminal 2, the website:
 
-## 🛠️ Tech Stack
+```powershell
+cd frontend
+npm install
+npm run dev
+```
 
-- **Frontend & App Framework**: [Streamlit](https://streamlit.io/)
-- **Large Language Model**: [Google Gemini](https://ai.google.dev/) via `google-genai` SDK
-- **PDF Extraction**: [pypdf](https://pypi.org/project/pypdf/)
-- **PDF Generation**: [ReportLab](https://www.reportlab.com/)
-- **Visual Data Cards**: [Matplotlib](https://matplotlib.org/) & [Pillow](https://python-pillow.org/)
+Open http://localhost:5173.
 
----
+`DEV_PREVIEW` lets this computer use the API without signing in. It works only with SQLite and only for requests from the same computer. Never turn it on for a public server.
 
-## 📄 License
-Distributed under the MIT License. See `LICENSE` for more information.
+`npm run build` creates the production files in `frontend/dist`. Without `DEV_PREVIEW`, the workspaces ask for sign-in. That needs the Supabase settings from [AUTH_SETUP.md](AUTH_SETUP.md).
+
+### Settings
+
+[.env.example](.env.example) lists every setting. None of them belong in Git.
+
+- **Gemini:** set `GEMINI_API_KEY` before starting the app, or paste a key under **AI** in the header.
+  ```powershell
+  $env:GEMINI_API_KEY = "your-key"
+  ```
+- **Accounts:** add your Supabase details to `.streamlit/secrets.toml` by following [AUTH_SETUP.md](AUTH_SETUP.md). Everything except sign-in works without them.
+
+## Test it
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\venv\Scripts\python.exe -m pytest
+cd frontend
+npm run lint
+npm test
+npm run build
+```
+
+Expected result: **246 passed** for Python and **98 passed** for the website. The tests use no network, keys or real accounts.
+
+To check the AI Agent with real Gemini, set your key and run the line below. It sends the sample PDFs' text to Gemini and uses your quota.
+
+```powershell
+$env:GEMINI_API_KEY = "your-key"
+.\venv\Scripts\python.exe try_agent.py
+```
+
+## Technology
+
+| Area | Today | Planned |
+| --- | --- | --- |
+| Interface | React, Vite and Tailwind CSS, Streamlit | React only |
+| API | FastAPI | The same |
+| AI | LangGraph agent team, Gemini | The same, with more agents |
+| Document search | Shared words | Embeddings with ChromaDB |
+| Accounts | Supabase Auth | The same |
+| Saved documents | SQLAlchemy and Alembic with SQLite or PostgreSQL (API only) | PostgreSQL |
+| Export | ReportLab, Matplotlib | The same |
+
+## Documents
+
+- [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): phases and the next changes
+- [ARCHITECTURE.md](ARCHITECTURE.md): parts, data and API routes
+- [Architecture diagram](docs/architecture_diagram.png): how the parts fit together
+- [docs/MATCHING_EVALUATION.md](docs/MATCHING_EVALUATION.md): how accurate the question matching is
+- [AUTH_SETUP.md](AUTH_SETUP.md): accounts and Google sign-in
+
+No licence has been chosen yet.
+
+## Put it online
+
+See [DEPLOY.md](DEPLOY.md).

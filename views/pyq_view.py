@@ -2,9 +2,11 @@
 Previous Year Questions (PYQ) repetition analysis view with Interactive Exam Mastery Tracker.
 """
 
+import html
+
 import streamlit as st
-from services.pyq_engine import run_pyq_analysis
 from views.navbar import navigate_to
+from views.pyq_state import current_pyq_results
 
 
 # Built-in quick recall summaries for high-frequency patterns
@@ -52,16 +54,11 @@ def render_pyq_view():
         )
         return
 
-    # Auto-run analysis if not yet run
-    if not st.session_state.pyq_results:
-        with st.spinner("Analyzing question papers..."):
-            st.session_state.pyq_results = run_pyq_analysis(pyq_docs)
-
-    results = st.session_state.pyq_results
+    results = current_pyq_results()
 
     # ── Interactive Gamified Exam Readiness Header ──
     total_q = len(results)
-    mastered_count = len(st.session_state.mastered_questions)
+    mastered_count = sum(r["question"] in st.session_state.mastered_questions for r in results)
     readiness_pct = int((mastered_count / total_q) * 100) if total_q > 0 else 0
 
     st.markdown(f"""
@@ -98,8 +95,7 @@ def render_pyq_view():
     with c_right:
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button("Re-run Analysis", use_container_width=True):
-            with st.spinner("Re-analyzing question papers..."):
-                st.session_state.pyq_results = run_pyq_analysis(pyq_docs)
+            st.session_state.pyq_signature = None
             st.rerun()
 
     filtered_results = [r for r in results if r["frequency"] >= min_freq]
@@ -123,15 +119,15 @@ def render_pyq_view():
                 <div>{badge} &nbsp; <small style="color:#64748B;">Appeared in {freq} of {item['total']} papers</small></div>
                 <div>{'<span style="color:#059669; font-weight:700; font-size:0.85rem;">Mastered</span>' if is_mastered else '<span style="color:#64748B; font-size:0.82rem;">Revision Pending</span>'}</div>
             </div>
-            <div style="font-weight:600;font-size:1.05rem;color:#0F172A;">{idx}. {q_text}</div>
-            <div style="font-size:0.83rem;color:#64748B;margin-top:0.45rem;">Found in: {', '.join(item['appeared_in'])}</div>
+            <div style="font-weight:600;font-size:1.05rem;color:#0F172A;">{idx}. {html.escape(q_text)}</div>
+            <div style="font-size:0.83rem;color:#64748B;margin-top:0.45rem;">Found in: {html.escape(', '.join(sorted(item['appeared_in'])))}</div>
         </div>
         """, unsafe_allow_html=True)
 
         col_act1, col_act2, col_act3 = st.columns([1.5, 2.5, 3])
         with col_act1:
             # Interactive Mastery Checkbox
-            checked = st.checkbox("Mark as Mastered", value=is_mastered, key=f"chk_master_{idx}")
+            checked = st.checkbox("Mark as Mastered", value=is_mastered, key=f"chk_master_{item['normalized']}")
             if checked != is_mastered:
                 if checked:
                     st.session_state.mastered_questions.add(q_text)

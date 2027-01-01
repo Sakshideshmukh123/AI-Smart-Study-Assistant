@@ -2,13 +2,14 @@
 Visual study planner view (Timetable Image + A4 PDF export) with interactive subject autofill.
 """
 
-import re
-import json
 from datetime import datetime, timedelta
 import streamlit as st
-from services.gemini_service import GeminiService
+from services.gemini_service import GeminiError, GeminiService
 from services.report_generator import generate_plan_pdf, REPORTLAB_AVAILABLE
+from services.study_planner import write_study_plan
+from services.syllabus import extract_syllabus_topics
 from services.visualizer import generate_schedule_image, MATPLOTLIB_AVAILABLE
+from views.pyq_state import current_pyq_results
 
 
 def render_planner_view():
@@ -17,18 +18,7 @@ def render_planner_view():
     st.caption("Generate a structured day-by-day revision schedule with a phone-friendly visual image and A4 PDF.")
 
     # Interactive autofill helper
-    default_subjs = ""
-    if st.session_state.pyq_results:
-        top_topics = [
-            "Supervised & Unsupervised Learning",
-            "K-Means Clustering & PCA",
-            "Decision Trees & Information Gain",
-            "Bias-Variance Tradeoff & Regularization",
-            "Model Evaluation (Confusion Matrix & ROC)"
-        ]
-        default_subjs = "\n".join(top_topics)
-    elif "Syllabus" in st.session_state.documents and st.session_state.documents["Syllabus"]:
-        default_subjs = "Unit 1: Foundations of Machine Learning\nUnit 2: Classification & Decision Trees\nUnit 3: Clustering & Dimensionality Reduction\nUnit 4: Model Evaluation & Ensembles"
+    default_subjs = "\n".join(extract_syllabus_topics(st.session_state.documents["Syllabus"]))
 
     col_btn_fill, _ = st.columns([2.5, 4])
     with col_btn_fill:
@@ -41,7 +31,7 @@ def render_planner_view():
             )
             st.rerun()
 
-    preset_val = st.session_state.pop("preset_planner_subjs", default_subjs or "Data Mining\nMachine Learning\nDatabase Systems\nComputer Networks")
+    preset_val = st.session_state.pop("preset_planner_subjs", default_subjs)
 
     with st.form("study_plan_form"):
         col1, col2 = st.columns(2)
@@ -75,52 +65,18 @@ def render_planner_view():
 
         days_until = (exam_date_val - datetime.today().date()).days
 
-        pyq_summary = ""
-        if st.session_state.pyq_results:
-            top_qs = [r["question"] for r in st.session_state.pyq_results[:5]]
-            pyq_summary = "Incorporate these recurring questions:\n" + "\n".join(f"- {q}" for q in top_qs)
+        top_qs = [r["question"] for r in current_pyq_results()[:5]]
 
-        prompt = f"""Generate a detailed university exam preparation timetable.
-Exam Date: {exam_date_val} (In {days_until} days)
-Daily Study Hours: {daily_hours_val} hours
-Subjects: {', '.join(subjs)}
-
-{pyq_summary}
-
-Requirements:
-1. Provide a day-by-day table of revision.
-2. Reserve the final 2-3 days for mock practice and revision.
-3. Include short study tips.
-4. Output a JSON block at the end with this format:
-```json
-{{
-  "schedule": [
-    {{"day": 1, "date": "Day 1", "subject": "{subjs[0]}", "hours": {daily_hours_val}, "focus": "Core concepts and definitions"}},
-    {{"day": 2, "date": "Day 2", "subject": "{subjs[min(1, len(subjs)-1)]}", "hours": {daily_hours_val}, "focus": "Algorithms and practice"}}
-  ]
-}}
-```
-"""
         with st.spinner("Designing your study schedule..."):
-            raw_plan = gemini.ask(
-                prompt,
-                system="You are an expert academic strategist. Return clear, motivating plans with the required JSON block."
-            )
-
-        sched_list = []
-        json_m = re.search(r"```json\s*(.*?)\s*```", raw_plan, re.DOTALL)
-        clean_plan_text = raw_plan
-        if json_m:
             try:
-                parsed = json.loads(json_m.group(1))
-                sched_list = parsed.get("schedule", [])
-                clean_plan_text = raw_plan[:json_m.start()].strip()
-            except Exception:
-                pass
+                plan = write_study_plan(gemini, exam_date_val, days_until, daily_hours_val, subjs, top_qs)
+            except GeminiError as exc:
+                st.error(str(exc))
+                return
 
         st.session_state.study_plan = {
-            "text": clean_plan_text,
-            "schedule": sched_list,
+            "text": plan["text"],
+            "schedule": plan["schedule"],
             "exam_date": datetime.combine(exam_date_val, datetime.min.time()),
             "subjects": subjs,
             "days_left": days_until
