@@ -9,13 +9,13 @@ import {
  */
 export const CAPABILITIES = [
   { icon: Library, title: "AI Knowledge Workspace", status: "available", to: "/student/knowledge", text: "Keep course PDFs together and give the Study Agent a goal. It searches your files and shows each step it took." },
-  { icon: Route, title: "Personalized Learning Roadmaps", status: "partial", to: "/student/roadmap", text: "Build a study plan from your exam date, free hours and topics. Plans that adapt to your results come later." },
+  { icon: Route, title: "Personalized Learning Roadmaps", status: "available", to: "/student/coach", text: "The Exam Coach plans your time from past papers, your notes and your quiz results." },
   { icon: Presentation, title: "Intelligent Teaching Studio", status: "partial", to: "/faculty/question-papers", text: "Draft balanced question papers from your syllabus. Lecture planning comes later." },
-  { icon: ClipboardCheck, title: "Adaptive Assessments", status: "planned", text: "Quizzes and MCQs made from your own material, with difficulty that follows your answers." },
+  { icon: ClipboardCheck, title: "Adaptive Assessments", status: "available", to: "/student/assessments", text: "Quizzes made from your own notes. Weak topics come first, and questions get harder as you improve." },
   { icon: ChartNoAxesCombined, title: "Classroom Intelligence", status: "planned", text: "See which topics a class finds difficult, based on real assessment results." },
   { icon: FlaskConical, title: "AI Research Companion", status: "planned", text: "Find, compare and summarise sources, with references you can check." },
   { icon: Languages, title: "Multilingual Learning", status: "planned", text: "Study the same material in the language you understand best." },
-  { icon: BarChart3, title: "Competency Analytics", status: "planned", text: "Follow skills over time, with the evidence behind every score." },
+  { icon: BarChart3, title: "Competency Analytics", status: "partial", to: "/student/analytics", text: "Follow your quiz scores and your level in each topic. Wider skill records come later." },
 ];
 
 export const STUDENT = [
@@ -23,9 +23,9 @@ export const STUDENT = [
   { title: "Learn from uploaded documents", status: "available" },
   { title: "Generate personalized study plans", status: "available" },
   { title: "Prepare for examinations and interviews", status: "partial", note: "Exam preparation works today." },
-  { title: "Practice adaptive assessments", status: "planned" },
-  { title: "Identify weak concepts", status: "planned" },
-  { title: "Track learning progress", status: "planned" },
+  { title: "Practice adaptive assessments", status: "available" },
+  { title: "Identify weak concepts", status: "available" },
+  { title: "Track learning progress", status: "available" },
 ];
 
 export const FACULTY = [
@@ -40,22 +40,27 @@ export const FACULTY = [
 
 export const STEPS = [
   { title: "Upload Knowledge", status: "available", text: "Add syllabi, notes and past papers as PDFs." },
-  { title: "AI Agents Analyze", status: "available", text: "The Study Agent reads, searches and compares them." },
-  { title: "Personalized Learning", status: "partial", text: "Get a study plan that fits your time." },
-  { title: "Intelligent Assessment", status: "planned", text: "Test yourself on your own material." },
-  { title: "Performance Analysis", status: "planned", text: "See what you know and what needs work." },
-  { title: "Continuous Improvement", status: "planned", text: "Your plan changes as you improve." },
+  { title: "AI Agents Analyze", status: "available", text: "The agent team links topics, questions and notes." },
+  { title: "Personalized Learning", status: "available", text: "Get a checked plan that fits your time." },
+  { title: "Intelligent Assessment", status: "available", text: "Test yourself on your own notes." },
+  { title: "Performance Analysis", status: "available", text: "See which topics are strong or weak." },
+  { title: "Continuous Improvement", status: "available", text: "Your scores change the next plan." },
+];
+
+/** The Exam Coach team. The ids match backend/app/agents/registry.py. */
+export const TEAM = [
+  { id: "supervisor", name: "Supervisor", text: "Decides which agent works next." },
+  { id: "knowledge", name: "Knowledge Agent", text: "Links topics to questions and notes." },
+  { id: "skill_gap", name: "Skill Gap Agent", text: "Ranks what needs work most." },
+  { id: "planner", name: "Learning Planner", text: "Shares your time between topics." },
+  { id: "reviewer", name: "Plan Reviewer", text: "Checks the plan and can send it back." },
+  { id: "assessment", name: "Assessment Agent", text: "Makes a quiz from your notes." },
+  { id: "tutor", name: "AI Tutor", text: "Explains a topic. Needs Gemini." },
 ];
 
 export const PLANNED_AGENTS = [
-  { name: "Supervisor Agent", text: "Sends each request to the right specialist.", phase: 3 },
-  { name: "Knowledge Agent", text: "Finds answers in your documents and cites the page.", phase: 3 },
-  { name: "AI Tutor Agent", text: "Explains a topic step by step.", phase: 3 },
-  { name: "Assessment Agent", text: "Writes quizzes and MCQs.", phase: 3 },
-  { name: "Evaluation Agent", text: "Marks answers against a rubric.", phase: 5 },
-  { name: "Skill Gap Agent", text: "Finds weak topics from your results.", phase: 5 },
-  { name: "Learning Planner Agent", text: "Updates your plan as you progress.", phase: 5 },
-  { name: "Revision Agent", text: "Chooses what to revise next.", phase: 5 },
+  { name: "Evaluation Agent", text: "Marks written answers against a rubric.", phase: 5 },
+  { name: "Revision Agent", text: "Reminds you to revise at the right time.", phase: 5 },
   { name: "Teaching Agent", text: "Helps faculty prepare lessons.", phase: 6 },
   { name: "Research Agent", text: "Collects and compares sources.", phase: 6 },
 ];
@@ -70,8 +75,8 @@ export const AUDIENCES = [
 ];
 
 export const FAQ = [
-  { question: "What is ExamPrep AI?", answer: "A study and teaching assistant that works from your own course material. Today it stores PDFs, analyses past papers, writes model answers and study plans, and drafts question papers. Features marked Planned are not built yet." },
-  { question: "How does the platform use AI agents?", answer: "One agent works today: the Study Agent. You give it a goal, and it chooses from five tools, such as searching your notes or building a timetable. With Google Gemini connected, the model chooses the tools. Without it, fixed rules do. The specialised agents on this page are planned." },
+  { question: "What is ExamPrep AI?", answer: "A study and teaching assistant that works from your own course material. Today it links your syllabus, past papers and notes, builds study plans, makes quizzes from your notes and drafts question papers. Features marked Planned are not built yet." },
+  { question: "How does the platform use AI agents?", answer: "The Exam Coach is a team of seven agents. A supervisor decides who works next, and a reviewer can send a weak plan back. Six of them follow clear rules, so every choice can be explained. The AI Tutor uses Google Gemini. A separate Study Agent chooses tools for a goal you type." },
   { question: "Can faculty members use the platform?", answer: "Yes. Faculty can store course files and draft question papers today. Classrooms, grading and class analytics are planned." },
   { question: "Which document formats are supported?", answer: "PDF files that contain selectable text, up to 10 MB and 300 pages with the default settings. Scanned documents are not supported yet." },
   { question: "How is student data protected?", answer: "The API links every document to its owner, and automated tests check that one user cannot open another user's files. This website is an early preview without sign-in, so do not upload confidential documents to it. When you use a Gemini feature, text from your documents is sent to Google." },

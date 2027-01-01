@@ -11,3 +11,11 @@ export const NOTES = {
   mentioned: { label: "Only mentioned", tone: "warning" },
   missing: { label: "Not found", tone: "danger" },
 };
+
+export const QUIZ_LEVELS = {
+  not_tested: { label: "Not tested", tone: "neutral" },
+  too_few: { label: "Too few answers", tone: "neutral" },
+  weak: { label: "Weak", tone: "danger" },
+  developing: { label: "Getting there", tone: "warning" },
+  strong: { label: "Strong", tone: "success" },
+};

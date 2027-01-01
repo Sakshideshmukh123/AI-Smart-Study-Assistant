@@ -9,9 +9,9 @@ Each phase leaves a working product and ends with passing tests. Phases have no 
 | 0 | Foundation: analysis, documents, baseline tests | Done |
 | 1 | Reliable core and API | Done |
 | 2 | Knowledge base (RAG) | Next |
-| 3 | First multi-agent workflow | Planned |
+| 3 | First multi-agent workflow | Mostly done early: the Exam Coach |
 | 4 | React interface | First part done early: landing page and workspace preview |
-| 5 | Personalised learning | Planned |
+| 5 | Personalised learning | Started early: quizzes, levels and adaptive plans |
 | 6 | Faculty, institutions and deployment | Planned |
 
 ## Migration approach
@@ -40,7 +40,7 @@ Not included: the Streamlit app still keeps documents in the browser session. Co
 
 **Done early:** the Exam Evidence Map, and matching of reworded questions (B9) without AI.
 
-**Next for the map:** MCQs for each topic, then quiz scores as a fourth kind of evidence.
+**Also done early:** quizzes for each topic, with scores as a fourth kind of evidence in the map.
 
 | Change | Where |
 | --- | --- |
@@ -56,6 +56,9 @@ Needs a Gemini API key.
 **Done when:** answers cite their source, search never crosses users, and retrieval is measured on a small hand-checked question set.
 
 ## Phase 3: first multi-agent workflow
+
+**Done early:** the Exam Coach, with a supervisor, six specialists, a review loop and live events. **Left to do:** the AI Tutor chat page, and testing with a real Gemini key.
+
 LangGraph with Supervisor, Knowledge Intelligence, AI Tutor and Assessment agents, and a visible record of each run.
 
 **Done when:** one request can pass through several agents, and failures and limits are tested.

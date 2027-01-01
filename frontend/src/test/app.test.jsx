@@ -9,8 +9,8 @@ const DOC = { id: "1", category: "notes", filename: "notes.pdf", pages: 2, creat
 const MAP = {
   total_syllabi: 1, total_papers: 2, total_notes: 1,
   topics: [
-    { title: "Clustering", unit: "Unit 3", paper_count: 2, priority: "study_first", notes_status: "covered", questions: [{ document: { id: "a", filename: "a.pdf" }, page: 4, question: "Explain K-Means." }], notes: [] },
-    { title: "Metrics", unit: "Unit 4", paper_count: 1, priority: "find_notes", notes_status: "missing", questions: [], notes: [] },
+    { key: "c", can_quiz: true, quiz: { correct: 1, answered: 4, level: "weak" }, title: "Clustering", unit: "Unit 3", paper_count: 2, priority: "study_first", notes_status: "covered", questions: [{ document: { id: "a", filename: "a.pdf" }, page: 4, question: "Explain K-Means." }], notes: [] },
+    { key: "m", can_quiz: false, quiz: { correct: 0, answered: 0, level: "not_tested" }, title: "Metrics", unit: "Unit 4", paper_count: 1, priority: "find_notes", notes_status: "missing", questions: [], notes: [] },
   ],
   unmatched_questions: [{ document: { id: "a", filename: "a.pdf" }, page: null, question: "Explain poetry." }],
 };
@@ -22,11 +22,13 @@ beforeEach(() => {
     "GET /documents": [DOC],
     "GET /analysis/questions": { total_papers: 2, questions: [{ question: "Define entropy.", paper_count: 2, papers: [{ id: "a", filename: "a.pdf" }], wordings: [{ question: "Define entropy.", paper: { id: "a", filename: "a.pdf" } }, { question: "What is entropy?", paper: { id: "b", filename: "b.pdf" } }] }] },
     "GET /analysis/evidence-map": MAP,
+    "GET /analysis/evidence-map?use_quizzes=false": MAP,
+    "GET /progress": { quizzes: [{ id: "q", submitted_at: "2027-01-01T00:00:00Z", correct: 1, total: 4 }], topics: [{ title: "Clustering", correct: 1, answered: 4, level: "weak" }] },
   };
   vi.stubGlobal("fetch", vi.fn(async (url, { method = "GET" } = {}) => {
     const reply = replies[`${method} ${url.replace("/api/v1", "")}`];
     if (reply === undefined) throw new Error(`Unexpected request: ${method} ${url}`);
-    return new Response(JSON.stringify(reply), { status: reply.error ? 502 : 200 });
+    return new Response(typeof reply === "string" ? reply : JSON.stringify(reply), { status: reply.error ? 502 : 200 });
   }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -142,7 +144,7 @@ test("the evidence map shows proof for each topic and can be filtered", async ()
 });
 
 test("the evidence map asks for a syllabus first", async () => {
-  replies["GET /analysis/evidence-map"] = { ...MAP, total_syllabi: 0, topics: [] };
+  replies["GET /analysis/evidence-map?use_quizzes=false"] = { ...MAP, total_syllabi: 0, topics: [] };
   open("/faculty/coverage");
   expect(await screen.findByText("Add a syllabus to begin")).toBeInTheDocument();
 });
@@ -151,4 +153,44 @@ test("reworded questions can be compared", async () => {
   open("/student/revision");
   expect(await screen.findByText("Compare 2 wordings")).toBeInTheDocument();
   expect(screen.getByText("What is entropy?")).toBeInTheDocument();
+});
+
+const QUIZ = { id: "q1", mode: "notes", questions: [{ topic_title: "Clustering", question: "K-Means is a _____ method.", options: ["Clustering", "Boosting", "Entropy", "Recall"] }] };
+
+test("a quiz is marked by the API and shows the proof", async () => {
+  replies["POST /quizzes"] = QUIZ;
+  replies["POST /quizzes/q1/answers"] = { id: "q1", correct: 0, total: 1, questions: [{ ...QUIZ.questions[0], chosen: 1, answer: 0, correct: false, explanation: "K-Means is a clustering method.", filename: "notes.pdf", page: 2 }] };
+  open("/student/assessments?topic=c");
+  await userEvent.click(await screen.findByRole("button", { name: "Start quiz" }));
+  await userEvent.click(await screen.findByRole("radio", { name: "Boosting" }));
+  await userEvent.click(screen.getByRole("button", { name: "Check my answers" }));
+  expect(await screen.findByText("You got 0 of 1 right")).toBeInTheDocument();
+  expect(screen.getByText("notes.pdf, page 2")).toBeInTheDocument();
+  const sent = fetch.mock.calls.filter(([, o]) => o?.method === "POST").map(([, o]) => JSON.parse(o.body));
+  expect(sent).toEqual([{ topic: "c", count: 5, use_ai: false }, { answers: [1] }]);
+});
+
+const lines = (...events) => events.map((e) => `${JSON.stringify(e)}\n`).join("");
+const finished = (agent, summary, status = "done") => [{ type: "agent_started", agent }, { type: "agent_finished", agent, status, summary, ms: 2 }];
+
+test("the coach shows only the steps that happened", async () => {
+  replies["POST /coach/runs"] = lines(
+    { type: "team" }, { type: "decision", next: "planner", reason: "The gaps are ranked" }, ...finished("planner", "Draft 1"),
+    ...finished("reviewer", "Sent back."), ...finished("planner", "Draft 2"), ...finished("reviewer", "Passed."),
+    { type: "decision", next: "finish", reason: "All done" },
+    { type: "result", plan: [{ day: 1, sessions: [{ topic: "c", title: "Clustering", minutes: 30, activity: "Study", why: "asked in 3 of 3 papers" }] }], warnings: [], quiz: null, lesson: null },
+  );
+  open("/student/coach");
+  await userEvent.click(await screen.findByRole("button", { name: "Start the team" }));
+  expect(await screen.findByText("Why: asked in 3 of 3 papers")).toBeInTheDocument();
+  expect(screen.getByText("Sent back.")).toBeInTheDocument();
+  expect(screen.getAllByText("Done 2 times")).toHaveLength(2);
+  expect(screen.getAllByText("Not used")).toHaveLength(4);
+});
+
+test("a coach run that is cut off is reported", async () => {
+  replies["POST /coach/runs"] = lines({ type: "team" });
+  open("/student/coach");
+  await userEvent.click(await screen.findByRole("button", { name: "Start the team" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("closed before the run finished");
 });

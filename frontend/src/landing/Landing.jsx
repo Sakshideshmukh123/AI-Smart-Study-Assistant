@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { BRAND } from "../brand";
 import { Accordion, Badge, Button, Card, StatusBadge } from "../components/ui";
 import { NOTES, PRIORITIES } from "../workspace/evidence";
-import { AUDIENCES, CAPABILITIES, FACULTY, FAQ, PLANNED_AGENTS, STEPS, STUDENT } from "./content";
+import { AUDIENCES, CAPABILITIES, FACULTY, FAQ, PLANNED_AGENTS, STEPS, STUDENT, TEAM } from "./content";
 
 const Section = ({ id, title, intro, children, className = "" }) => (
   <section id={id} aria-labelledby={`${id}-title`} className={`py-16 sm:py-24 ${className}`}>
@@ -186,7 +186,7 @@ export default function Landing() {
         items={FACULTY}
         action={{ to: "/faculty", label: "Open the faculty preview" }}
       />
-      <Section id="how-it-works" title="How it works" intro="The first steps work today. The later ones show where the platform is going." className="border-y border-line bg-surface">
+      <Section id="how-it-works" title="How it works" intro="Each quiz you take improves the next plan, so the steps form a loop." className="border-y border-line bg-surface">
         <ol className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {STEPS.map(({ title, text, status }, i) => (
             <li key={title}>
@@ -201,23 +201,21 @@ export default function Landing() {
           ))}
         </ol>
       </Section>
-      <Section id="agents" title="The agent ecosystem" intro="One general agent works today. Ten specialists are designed and will be added in phases.">
-        <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+      <Section id="agents" title="A team of agents that checks its own work" intro="The Exam Coach turns your documents into a study plan. Its reviewer sends the plan back when it skips a topic that past papers ask.">
+        <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
           <div className="rounded-xl bg-slate-900 p-6 text-slate-100 dark:border dark:border-line dark:bg-surface">
-            <StatusBadge status="available" />
-            <h3 className="mt-4 text-xl">Study Agent</h3>
-            <p className="mt-3 leading-7 text-slate-300">Give it a goal. It lists your files, analyses past papers, searches your notes, and creates answers or timetables as PDFs.</p>
-            <p className="mt-3 text-sm leading-6 text-slate-300">With Gemini connected, the model chooses the tools. Without it, fixed rules do.</p>
-            <Link to="/student/knowledge" className="mt-4 inline-flex min-h-11 items-center gap-1.5 font-semibold text-indigo-200 hover:underline">Try the Study Agent<ArrowRight aria-hidden className="size-4" /></Link>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl">Exam Coach</h3><StatusBadge status="available" /></div>
+            <ol className="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+              {TEAM.map(({ id, name, text }, i) => <li key={id} className="flex gap-3"><span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span><span><span className="block font-semibold">{name}</span><span className="text-sm text-slate-300">{text}</span></span></li>)}
+            </ol>
+            <Link to="/student/coach" className="mt-6 inline-flex min-h-11 items-center gap-1.5 font-semibold text-indigo-200 hover:underline">Start the Exam Coach<ArrowRight aria-hidden className="size-4" /></Link>
           </div>
-          <ul className="grid gap-x-8 rounded-xl border border-dashed border-line px-5 sm:grid-cols-2">
-            {PLANNED_AGENTS.map(({ name, text, phase }) => (
-              <li key={name} className="border-b border-line py-4 last:border-0 sm:nth-last-2:border-0">
-                <div className="flex items-center justify-between gap-3"><h3 className="text-sm">{name}</h3><Badge>Planned, phase {phase}</Badge></div>
-                <p className="mt-1 text-sm text-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="rounded-xl border border-dashed border-line px-5">
+            <h3 className="pt-5 text-base">Coming later</h3>
+            <ul className="divide-y divide-line">
+              {PLANNED_AGENTS.map(({ name, text, phase }) => <li key={name} className="py-4"><div className="flex items-center justify-between gap-3"><h4 className="text-sm">{name}</h4><Badge>Planned, phase {phase}</Badge></div><p className="mt-1 text-sm text-muted">{text}</p></li>)}
+            </ul>
+          </div>
         </div>
       </Section>
       <Section id="global" title="Designed for learners everywhere" intro="These goals guide the design. Except where noted, they are planned." className="border-y border-line bg-surface">

@@ -6,8 +6,9 @@ import { DocumentList } from "../shared";
 import { CATEGORIES, useWorkspace } from "../WorkspaceContext";
 
 const HINTS = {
+  coach: "Let the agent team build your plan", assessments: "Test yourself on your notes",
   evidence: "See what to study next, and why", coverage: "Find topics your papers never test",
-  knowledge: "Give the Study Agent a goal", roadmap: "Plan your time until the exam", revision: "Find questions that come up again",
+  knowledge: "Add files and give an agent a goal",
   library: "Add and organise course files", "question-papers": "Draft a balanced paper",
 };
 
@@ -21,7 +22,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title={role === "student" ? "Your study space" : "Your teaching space"} description="Everything here comes from your own documents. Progress charts will appear once there are real results to show." />
+      <PageHeader title={role === "student" ? "Your study space" : "Your teaching space"} description="Everything here comes from your own documents. Your quiz scores change what it suggests next." />
       {status.error && <div className="mb-6"><ErrorState error={status.error} onRetry={() => { status.reload(); documents.reload(); }} /></div>}
       <div className={`grid gap-4 ${columns}`}>
         {tools.map((item) => (

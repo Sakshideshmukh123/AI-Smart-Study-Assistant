@@ -14,6 +14,9 @@ const PlannedPage = lazy(() => import("./workspace/pages/PlannedPage"));
 const PAGES = {
   Dashboard: lazy(() => import("./workspace/pages/Dashboard")),
   AiWorkspace: lazy(() => import("./workspace/pages/AiWorkspace")),
+  Coach: lazy(() => import("./workspace/pages/Coach")),
+  Practice: lazy(() => import("./workspace/pages/Practice")),
+  ProgressPage: lazy(() => import("./workspace/pages/ProgressPage")),
   EvidenceMap: lazy(() => import("./workspace/pages/EvidenceMap")),
   StudyPlan: lazy(() => import("./workspace/pages/StudyPlan")),
   Revision: lazy(() => import("./workspace/pages/Revision")),
