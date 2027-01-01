@@ -6,87 +6,15 @@ Helps professors and department heads:
   3. View department-level exam readiness insights.
 """
 
+import html
 import re
-from datetime import datetime
 import streamlit as st
-from services.gemini_service import GeminiService
-from services.pyq_engine import run_pyq_analysis
+from services.blueprint import build_local_blueprint, write_blueprint
+from services.gemini_service import GeminiError, GeminiService
 from services.report_generator import generate_plan_pdf, REPORTLAB_AVAILABLE
+from services.syllabus import extract_syllabus_topics
 from views.navbar import navigate_to
-
-
-def _extract_syllabus_topics(syllabus_docs: dict) -> list[str]:
-    """Extracts unit/topic headings from uploaded syllabus PDFs."""
-    topics = []
-    for info in syllabus_docs.values():
-        for raw_line in info.get("text", "").splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith("--- Page"):
-                continue
-            if re.match(r"^(Unit|Module|Chapter)\s*\d+", line, re.IGNORECASE):
-                topics.append(line[:90])
-            elif line.startswith("•") and len(line) > 15:
-                topics.append(line.lstrip("• ").split(":")[0][:60])
-    # Deduplicate while preserving order
-    return list(dict.fromkeys(topics))[:12]
-
-
-def _build_local_blueprint(subject: str, total_marks: int, duration: str, topics: list[str], pyq_results: list[dict]) -> str:
-    """Generates a structured question-paper blueprint offline when no API key is configured."""
-    pool = topics if topics else [
-        "Core Foundations & Definitions",
-        "Algorithms & Methodology",
-        "Applied Problem Solving",
-        "Evaluation Metrics & Analysis",
-    ]
-    if total_marks == 50:
-        a_count, b_count, c_count = 5, 4, 2
-    elif total_marks == 70:
-        a_count, b_count, c_count = 5, 4, 4
-    else:
-        a_count, b_count = 5, 6
-        c_count = 6
-
-    lines = [
-        f"## Examination Question Paper Blueprint — {subject}",
-        f"- **Total Marks:** {total_marks}",
-        f"- **Duration:** {duration}",
-        f"- **Syllabus Units Referenced:** {len(pool)}",
-        "",
-        f"## Section A — Short Answer ({a_count} x 2 = {a_count * 2} Marks)",
-    ]
-    for i in range(a_count):
-        topic = pool[i % len(pool)]
-        lines.append(f"- Q{i + 1}. Define the core concept and key terminology of **{topic}**.")
-
-    lines.extend(["", f"## Section B — Analytical Questions ({b_count} x 5 = {b_count * 5} Marks)"])
-    for i in range(b_count):
-        topic = pool[(i + 1) % len(pool)]
-        lines.append(f"- Q{i + 1}. Explain the working principle and applications of **{topic}** with an example.")
-
-    lines.extend(["", f"## Section C — Long Descriptive ({c_count} x 10 = {c_count * 10} Marks)"])
-    for i in range(c_count):
-        topic = pool[(i + 2) % len(pool)]
-        lines.append(f"- Q{i + 1}. Critically analyze **{topic}**, including a diagram, comparison, or mathematical formulation.")
-
-    repeated = [r for r in pyq_results if r["frequency"] >= 2]
-    if repeated:
-        lines.extend([
-            "",
-            "## Anti-Repetition Note for Faculty",
-            f"- {len(repeated)} question(s) were repeated across 2 or more uploaded past papers. "
-            "Consider rephrasing or testing higher-order application rather than reusing exact wording.",
-        ])
-
-    lines.extend([
-        "",
-        "## Standard Evaluation Rubric",
-        "- **Concept Accuracy & Terminology:** 40%",
-        "- **Structure, Steps & Diagrams:** 30%",
-        "- **Examples / Real-World Application:** 20%",
-        "- **Clarity & Presentation:** 10%",
-    ])
-    return "\n".join(lines)
+from views.pyq_state import current_pyq_results
 
 
 def render_faculty_view():
@@ -116,12 +44,8 @@ def render_faculty_view():
                 st.rerun()
         st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
 
-    # Ensure PYQ results are populated if papers exist
-    if pyq_docs and not st.session_state.pyq_results:
-        st.session_state.pyq_results = run_pyq_analysis(pyq_docs)
-
-    pyq_results = st.session_state.pyq_results
-    topics = _extract_syllabus_topics(syllabus_docs)
+    pyq_results = current_pyq_results()
+    topics = extract_syllabus_topics(syllabus_docs)
 
     tab_blueprint, tab_audit, tab_admin = st.tabs([
         "Paper Blueprint Builder",
@@ -151,29 +75,15 @@ def render_faculty_view():
         if build_btn:
             gemini = GeminiService(st.session_state.api_key)
             if use_ai and gemini.is_connected:
-                topic_text = "\n".join(f"- {t}" for t in topics) or "General course units"
-                repeat_text = "\n".join(
-                    f"- {r['question']} ({r['frequency']}x)" for r in pyq_results[:6]
-                ) or "None provided"
-                prompt = (
-                    f"Create a balanced university exam question paper blueprint.\n"
-                    f"Course: {subject}\nTotal Marks: {total_marks}\nDuration: {duration}\n\n"
-                    f"Syllabus Topics:\n{topic_text}\n\n"
-                    f"Previously Repeated Questions (avoid copying verbatim; test deeper understanding):\n{repeat_text}\n\n"
-                    "Include:\n"
-                    "1. Section A (2-mark short questions)\n"
-                    "2. Section B (5-mark analytical questions)\n"
-                    "3. Section C (10-mark descriptive/design questions)\n"
-                    "4. Standard evaluation rubric with percentage weights."
-                )
                 with st.spinner("Drafting question paper blueprint..."):
-                    blueprint_md = gemini.ask(
-                        prompt,
-                        system="You are a senior university controller of examinations. Write clear, balanced blueprints in Markdown.",
-                    )
+                    try:
+                        blueprint_md = write_blueprint(gemini, subject, total_marks, duration, topics, pyq_results)
+                    except GeminiError as exc:
+                        st.error(f"{exc} Untick the Gemini option to build a blueprint without AI.")
+                        return
                 mode_label = "Generated with Gemini AI"
             else:
-                blueprint_md = _build_local_blueprint(subject, total_marks, duration, topics, pyq_results)
+                blueprint_md = build_local_blueprint(subject, total_marks, duration, topics, pyq_results)
                 mode_label = "Generated locally from uploaded syllabus & PYQ data"
 
             st.session_state["faculty_blueprint"] = {
@@ -187,14 +97,14 @@ def render_faculty_view():
         bp = st.session_state.get("faculty_blueprint")
         if bp:
             st.caption(bp["mode"])
-            st.markdown(f"<div class='model-answer-view'>{bp['text']}</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown(bp["text"])
             st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
             if REPORTLAB_AVAILABLE:
                 pdf_bytes = generate_plan_pdf(
                     bp["text"],
                     [bp["subject"]],
-                    datetime.today(),
-                    0,
+                    title="Question Paper Blueprint",
                 )
                 st.download_button(
                     "Download Blueprint (PDF)",
@@ -238,8 +148,8 @@ def render_faculty_view():
                     f"""
                     <div class="question-item-card" style="padding:0.95rem 1.2rem;">
                         <span class="badge-priority badge-high">Repeated in {r['frequency']} papers</span>
-                        <div style="font-weight:600; color:#0F172A; margin-top:0.35rem;">{r['question']}</div>
-                        <div style="font-size:0.82rem; color:#64748B; margin-top:0.25rem;">Papers: {', '.join(r['appeared_in'])}</div>
+                        <div style="font-weight:600; color:#0F172A; margin-top:0.35rem;">{html.escape(r['question'])}</div>
+                        <div style="font-size:0.82rem; color:#64748B; margin-top:0.25rem;">Papers: {html.escape(', '.join(sorted(r['appeared_in'])))}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,

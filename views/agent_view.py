@@ -3,8 +3,10 @@ Autonomous AI Agent view — plain-English step tracking for students and facult
 with optional technical details for evaluators.
 """
 
+import html
+
 import streamlit as st
-from services.agent_service import run_exam_agent
+from services.agent_service import TOOL_LABELS, run_exam_agent, summarize_result
 from views.navbar import navigate_to
 
 
@@ -13,14 +15,6 @@ DEMO_GOALS = [
     ("Summarize K-Means from my notes", "Search my uploaded syllabus and notes for K-Means and summarize what I need to study."),
     ("Write a 10-mark answer PDF", "Find my highest-frequency PYQ question, write a 10-mark model answer, and save it as a PDF."),
 ]
-
-FRIENDLY_TOOL_NAMES = {
-    "list_uploaded_documents": "Checked your Study Library",
-    "analyze_pyq_papers": "Analyzed past question papers for repeats",
-    "search_study_materials": "Searched your syllabus & notes",
-    "save_model_answer_pdf": "Prepared your printable Model Answer PDF",
-    "create_study_schedule": "Built your visual Timetable & Study Plan PDF",
-}
 
 
 def _apply_agent_updates(updates: dict):
@@ -45,27 +39,6 @@ def _apply_agent_updates(updates: dict):
             "subjects": plan["subjects"],
             "days_left": plan["days_left"],
         }
-
-
-def _summarize_result(tool_name: str, result: dict) -> str:
-    """Turns a raw tool result dict into a short sentence a non-technical reader understands."""
-    if "error" in result:
-        return result["error"]
-    if tool_name == "list_uploaded_documents":
-        return f"Found {result.get('total_files', 0)} uploaded file(s) in your Study Library."
-    if tool_name == "analyze_pyq_papers":
-        return (
-            f"Scanned {result.get('total_papers', 0)} paper(s) and found "
-            f"{result.get('total_unique_questions', 0)} unique questions."
-        )
-    if tool_name == "search_study_materials":
-        count = len(result.get("matches", []))
-        return f"Found {count} matching line(s) for “{result.get('keyword', '')}”."
-    if tool_name == "save_model_answer_pdf":
-        return f"Saved a {result.get('marks', '')} model answer PDF."
-    if tool_name == "create_study_schedule":
-        return f"Created a {result.get('days_planned', 0)}-day timetable (PNG + PDF ready)."
-    return "Completed."
 
 
 def render_agent_view():
@@ -148,8 +121,8 @@ def render_agent_view():
     if trace:
         st.markdown(f"#### **What the AI Agent Did ({len(trace)} step(s))**")
         for idx, step in enumerate(trace, 1):
-            friendly_title = FRIENDLY_TOOL_NAMES.get(step["tool"], step["tool"])
-            summary = _summarize_result(step["tool"], step["result"])
+            friendly_title = TOOL_LABELS.get(step["tool"], step["tool"])
+            summary = summarize_result(step["tool"], step["result"])
             st.markdown(
                 f"""
                 <div class="question-item-card" style="padding:0.9rem 1.2rem; margin-bottom:0.55rem;">
@@ -157,7 +130,7 @@ def render_agent_view():
                         Step {idx}: {friendly_title}
                     </div>
                     <div style="color:#475569; font-size:0.88rem; margin-top:0.2rem;">
-                        {summary}
+                        {html.escape(summary)}
                     </div>
                 </div>
                 """,
@@ -178,10 +151,8 @@ def render_agent_view():
     # ── Final Response ──
     if last_run.get("final_text"):
         st.markdown("#### **Summary for You**")
-        st.markdown(
-            f"<div class='model-answer-view'>{last_run['final_text']}</div>",
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown(last_run["final_text"])
 
     # ── Generated Downloads ──
     updates = last_run.get("state_updates", {})

@@ -16,7 +16,7 @@ ExamPrep AI is a Streamlit study assistant that lets a student upload course PDF
 | --- | --- | --- |
 | Home | See document, paper, question, and plan counts | `views/home_view.py` |
 | Study Library | Load the included ML demo PDFs or upload syllabus, PYQ, and notes PDFs; preview extracted text metadata and remove files | `views/library_view.py`, `services/pdf_parser.py` |
-| PYQ Trends | Extract question-like lines, normalize punctuation/case, count exact normalized repeats across papers, filter by frequency, and mark questions mastered | `views/pyq_view.py`, `services/pyq_engine.py` |
+| PYQ Trends | Extract question-like lines, normalize punctuation/case, count repeats across papers (including reworded questions that share key words), filter by frequency, and mark questions mastered | `views/pyq_view.py`, `services/pyq_engine.py` |
 | Answer Studio | Ask Gemini for a 2, 5, or 10 mark-style answer, optionally include uploaded material in the prompt, add rubric/mnemonic/pitfall sections, and export an A4 PDF | `views/answer_view.py`, `services/gemini_service.py`, `services/report_generator.py` |
 | Study Planner | Give an exam date, daily hours, and topics; ask Gemini for a plan and export a schedule image and A4 PDF | `views/planner_view.py`, `services/visualizer.py`, `services/report_generator.py` |
 | AI Agent | Give one high-level goal; Gemini runs a tool-calling loop (`list_uploaded_documents`, `analyze_pyq_papers`, `search_study_materials`, `save_model_answer_pdf`, `create_study_schedule`), shows an execution trace, and outputs downloadable PDFs/PNG | `views/agent_view.py`, `services/agent_service.py` |
@@ -56,7 +56,7 @@ Before presenting, launch the app and click through this path once. For a no-net
 >
 > In Answer Studio, the user enters a question, selects the mark weightage, and can include uploaded course material. Gemini creates a structured draft with optional marking guidance, memory hints, and common pitfalls. The student can export it as an A4 PDF. The Study Planner uses the exam date, daily availability, topics, and available PYQ summary to ask Gemini for a revision schedule, then exports an image and PDF.
 >
-> The application uses Streamlit for the interface, Python modules for PDF parsing and analysis, Gemini for generated study content, ReportLab for PDFs, and Matplotlib for the schedule image. The current version is a prototype: it keeps uploaded data in session memory, and PYQ matching is based on normalized text rather than semantic similarity. The AI output should be reviewed against the official course material.
+> The application uses Streamlit for the interface, Python modules for PDF parsing and analysis, Gemini for generated study content, ReportLab for PDFs, and Matplotlib for the schedule image. The current version is a prototype: it keeps uploaded data in session memory, and PYQ matching is based on shared key words rather than semantic similarity. The AI output should be reviewed against the official course material.
 >
 > To conclude, ExamPrep AI turns scattered study documents into a more organized revision workflow: find patterns, practice answers, and plan revision. Thank you. I’m happy to answer questions.
 
@@ -84,7 +84,7 @@ Yes, the **AI Agent** tab runs a genuine Think → Act → Observe tool-calling 
 No. The app calls Gemini through its API for answer and schedule generation. The PYQ repetition feature is local Python text processing, not a trained ML model.
 
 **How are repeated questions detected?**  
-The parser looks for numbered lines, question marks, or common question verbs. It lowercases text and strips punctuation before exact normalized-string comparison across papers. Different wording for the same concept may not be grouped, and unrelated lines can occasionally be detected as questions.
+The parser looks for numbered lines, question marks, or common question verbs. It then compares the key words of questions from different papers and joins those that share at least half of them. Questions that describe the same concept with completely different words are not grouped, and unrelated lines can occasionally be detected as questions.
 
 **Does the app work without an API key?**  
 PDF upload, sample loading, and PYQ analysis can work without Gemini. Generating model answers and personalized plans requires a configured Gemini key.
@@ -103,6 +103,6 @@ Add semantic question grouping and explainable matching, persistent user storage
 - Start with the student problem, then show the workflow; avoid opening with a list of libraries.
 - Demonstrate one complete scenario and narrate what each input changes.
 - Distinguish the deterministic Python PYQ analysis from Gemini-generated content.
-- Describe the question counter as normalized text matching; do not claim it understands semantic similarity.
+- Describe the question counter as key-word matching, and show docs/MATCHING_EVALUATION.md for its measured accuracy; do not claim it understands semantic similarity.
 - Keep the demo focused. If generation takes time, explain the prompt inputs while it runs.
 - Close with one concrete next improvement and invite questions.

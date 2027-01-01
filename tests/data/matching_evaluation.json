@@ -1,0 +1,67 @@
+{
+  "about": "Hand-labelled questions for two subjects that were not used to design the matcher. 'topic' is the start of the expected topic title, or null when the syllabus does not contain the topic. Questions with the same 'same' letter ask the same thing.",
+  "subjects": [
+    {
+      "name": "Operating Systems",
+      "syllabus": "Course Overview\nStudents learn how operating systems manage hardware.\nUnit 1: Processes\n• Process concept: process states, process control block, context switch, and interprocess communication.\n• Threads: user-level threads, kernel-level threads, and multithreading models.\n• CPU scheduling: FCFS, SJF, Round Robin, and priority scheduling.\nUnit 2: Synchronization and Deadlocks\n• Process synchronization: critical section, mutex locks, semaphores, and monitors.\n• Deadlocks: necessary conditions, prevention, avoidance, Banker's algorithm, and recovery.\nUnit 3: Memory\n• Memory allocation: contiguous allocation, fragmentation, and compaction.\n• Paging and segmentation: page tables and translation lookaside buffer (TLB).\n• Virtual memory: demand paging, page replacement, LRU, FIFO, and thrashing.\nUnit 4: Storage\n• File systems: file access methods, directory structure, and disk space allocation.\n• Disk scheduling: SSTF, SCAN, and C-SCAN.\nText Books\n• Operating System Concepts by Silberschatz.",
+      "questions": [
+        {"q": "Draw the process state diagram and explain each state.", "topic": "Process concept", "same": "a"},
+        {"q": "With a neat diagram, explain the different states of a process.", "topic": "Process concept", "same": "a"},
+        {"q": "What is a context switch? Why is it considered an overhead?", "topic": "Process concept"},
+        {"q": "Differentiate between user-level and kernel-level threads.", "topic": "Threads", "same": "b"},
+        {"q": "Compare kernel threads with user threads.", "topic": "Threads", "same": "b"},
+        {"q": "What are the benefits of multithreading?", "topic": "Threads"},
+        {"q": "Explain Round Robin scheduling with an example.", "topic": "CPU scheduling", "same": "c"},
+        {"q": "Describe the Round Robin CPU scheduling algorithm and the effect of the time quantum.", "topic": "CPU scheduling", "same": "c"},
+        {"q": "Calculate the average waiting time using SJF for the given jobs.", "topic": "CPU scheduling"},
+        {"q": "What is a semaphore? How does it solve the critical section problem?", "topic": "Process synchronization", "same": "d"},
+        {"q": "Explain how semaphores are used to solve the critical-section problem.", "topic": "Process synchronization", "same": "d"},
+        {"q": "State the dining philosophers problem and give a solution using monitors.", "topic": "Process synchronization"},
+        {"q": "List the four necessary conditions for a deadlock.", "topic": "Deadlocks", "same": "e"},
+        {"q": "What is deadlock? Discuss the conditions necessary for it to occur.", "topic": "Deadlocks", "same": "e"},
+        {"q": "Explain the Banker's algorithm with an example.", "topic": "Deadlocks"},
+        {"q": "Differentiate between internal and external fragmentation.", "topic": "Memory allocation", "same": "f"},
+        {"q": "Explain external and internal fragmentation with examples.", "topic": "Memory allocation", "same": "f"},
+        {"q": "How does a TLB speed up address translation?", "topic": "Paging and segmentation"},
+        {"q": "Compare paging and segmentation.", "topic": "Paging and segmentation"},
+        {"q": "Explain the LRU and FIFO page replacement algorithms.", "topic": "Virtual memory", "same": "g"},
+        {"q": "Describe any two page replacement algorithms.", "topic": "Virtual memory", "same": "g"},
+        {"q": "What is thrashing and how can it be avoided?", "topic": "Virtual memory"},
+        {"q": "Discuss the directory structures used in file systems.", "topic": "File systems"},
+        {"q": "Explain the SCAN and C-SCAN disk scheduling algorithms.", "topic": "Disk scheduling"},
+        {"q": "Calculate the total head movement using SSTF for the given requests.", "topic": "Disk scheduling"},
+        {"q": "Explain the TCP three-way handshake.", "topic": null},
+        {"q": "What is a hypervisor? Compare type 1 and type 2 hypervisors.", "topic": null},
+        {"q": "Describe the phases of a compiler.", "topic": null}
+      ]
+    },
+    {
+      "name": "Database Systems",
+      "syllabus": "UNIT I - Introduction: Database system architecture, data independence, schemas and instances, and database users.\nUNIT II - Entity Relationship Model: Entities, attributes, relationships, cardinality, weak entity sets, and specialization.\nUNIT III - Relational Queries: Relational algebra, selection, projection, joins, SQL queries, aggregate functions, and views.\nUNIT IV - Normalization: Functional dependencies, 1NF, 2NF, 3NF, BCNF, and lossless decomposition.\nUNIT V - Transactions: ACID properties, serializability, concurrency control, two-phase locking, and log-based recovery.\nUNIT VI - Indexing: Ordered indices, B+ tree index, and hashing.\nReferences\nKorth, Database System Concepts.",
+      "questions": [
+        {"q": "Explain logical and physical data independence.", "topic": "Introduction", "same": "h"},
+        {"q": "What is data independence? Describe its two types, logical and physical.", "topic": "Introduction", "same": "h"},
+        {"q": "Explain the three-schema architecture of a database system.", "topic": "Introduction"},
+        {"q": "What is a weak entity set? Give an example.", "topic": "Entity Relationship Model"},
+        {"q": "Draw an ER diagram for a hospital.", "topic": "Entity Relationship Model"},
+        {"q": "Explain mapping cardinalities in the entity relationship model.", "topic": "Entity Relationship Model"},
+        {"q": "Explain the different types of joins with examples.", "topic": "Relational Queries"},
+        {"q": "Write SQL queries to find the second highest salary.", "topic": "Relational Queries"},
+        {"q": "Describe the selection and projection operations of relational algebra.", "topic": "Relational Queries"},
+        {"q": "What is normalization? Explain 1NF, 2NF and 3NF.", "topic": "Normalization", "same": "i"},
+        {"q": "Explain 1NF, 2NF and 3NF with suitable examples.", "topic": "Normalization", "same": "i"},
+        {"q": "Compare BCNF and third normal form.", "topic": "Normalization"},
+        {"q": "Define functional dependency and lossless join decomposition.", "topic": "Normalization"},
+        {"q": "Explain the ACID properties of a transaction.", "topic": "Transactions", "same": "j"},
+        {"q": "Describe the ACID properties with examples.", "topic": "Transactions", "same": "j"},
+        {"q": "What is conflict serializability? How is it tested?", "topic": "Transactions"},
+        {"q": "Explain the two-phase locking protocol.", "topic": "Transactions"},
+        {"q": "How does a database recover from a crash?", "topic": "Transactions"},
+        {"q": "Construct a B+ tree for the given keys.", "topic": "Indexing"},
+        {"q": "Compare static and dynamic hashing.", "topic": "Indexing"},
+        {"q": "Explain the CAP theorem for NoSQL databases.", "topic": null},
+        {"q": "What is a convolutional neural network?", "topic": null}
+      ]
+    }
+  ]
+}

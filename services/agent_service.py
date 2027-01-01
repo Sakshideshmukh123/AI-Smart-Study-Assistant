@@ -12,7 +12,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from services.gemini_service import GeminiService
+from services.gemini_service import AGENT_MODELS, GeminiService
 from services.pyq_engine import run_pyq_analysis
 from services.report_generator import generate_answer_pdf, generate_plan_pdf
 from services.visualizer import generate_schedule_image
@@ -107,6 +107,14 @@ AGENT_TOOLS = [
     },
 ]
 
+TOOL_LABELS = {
+    "list_uploaded_documents": "Checked your Study Library",
+    "analyze_pyq_papers": "Analyzed past question papers for repeats",
+    "search_study_materials": "Searched your syllabus & notes",
+    "save_model_answer_pdf": "Prepared your printable Model Answer PDF",
+    "create_study_schedule": "Built your visual Timetable & Study Plan PDF",
+}
+
 AGENT_SYSTEM_PROMPT = (
     "You are ExamPrep Agent, an autonomous university exam-preparation AI agent with access to tools. "
     "Always inspect the user's uploaded library using tools before making claims about their documents or PYQs. "
@@ -114,6 +122,27 @@ AGENT_SYSTEM_PROMPT = (
     "`save_model_answer_pdf` or `create_study_schedule` when the student asks for answers or a timetable. "
     "Never invent files or PYQ frequencies. Finish with a clear, concise summary of what you found and created."
 )
+
+
+def summarize_result(tool_name: str, result: dict) -> str:
+    """Turns a raw tool result dict into a short sentence a non-technical reader understands."""
+    if "error" in result:
+        return result["error"]
+    if tool_name == "list_uploaded_documents":
+        return f"Found {result.get('total_files', 0)} uploaded file(s) in your Study Library."
+    if tool_name == "analyze_pyq_papers":
+        return (
+            f"Scanned {result.get('total_papers', 0)} paper(s) and found "
+            f"{result.get('total_unique_questions', 0)} unique questions."
+        )
+    if tool_name == "search_study_materials":
+        count = len(result.get("matches", []))
+        return f"Found {count} matching line(s) for “{result.get('keyword', '')}”."
+    if tool_name == "save_model_answer_pdf":
+        return f"Saved a {result.get('marks', '')} model answer PDF."
+    if tool_name == "create_study_schedule":
+        return f"Created a {result.get('days_planned', 0)}-day timetable (PNG + PDF ready)."
+    return "Completed."
 
 
 def _execute_tool(
@@ -214,6 +243,14 @@ def _execute_tool(
     return {"error": f"Unknown tool: {name}"}
 
 
+def _run_tool(name: str, args: dict[str, Any], documents: dict, state_updates: dict[str, Any]) -> dict[str, Any]:
+    """Run a tool and report failures as a result, so the agent can correct itself."""
+    try:
+        return _execute_tool(name, args, documents, state_updates)
+    except Exception as err:
+        return {"error": f"{name} failed: {err}"}
+
+
 def _extract_days_from_goal(goal_lower: str) -> int:
     """Extracts requested plan length (e.g. '7-day', '5 days'), defaulting to 7."""
     import re
@@ -249,7 +286,7 @@ def _run_local_agent(goal: str, documents: dict) -> dict[str, Any]:
     summary_parts: list[str] = []
 
     def run_step(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
-        res = _execute_tool(tool_name, args, documents, state_updates)
+        res = _run_tool(tool_name, args, documents, state_updates)
         trace.append({"tool": tool_name, "arguments": args, "result": res})
         return res
 
@@ -322,7 +359,7 @@ def _run_local_agent(goal: str, documents: dict) -> dict[str, Any]:
             "- **Definition:** State the formal concept clearly.\n"
             "- **Core Working / Steps:** Explain the main mechanism or formula.\n"
             "- **Example:** Give one real-world application.\n\n"
-            "*Tip: Add a Gemini API key in Connect AI for a full AI-written essay answer.*"
+            "*Tip: Add a Gemini API key for a full AI-written essay answer.*"
         )
         run_step(
             "save_model_answer_pdf",
@@ -363,7 +400,7 @@ def _run_local_agent(goal: str, documents: dict) -> dict[str, Any]:
         plan_summary = (
             f"## {days}-Day Exam Revision Plan\n\n{plan_lines}\n\n"
             "*Generated in Local Agent Mode using your uploaded PYQ papers. "
-            "Add a Gemini API key in Connect AI for deeper AI personalization.*"
+            "Add a Gemini API key for deeper AI personalization.*"
         )
         run_step(
             "create_study_schedule",
@@ -379,7 +416,7 @@ def _run_local_agent(goal: str, documents: dict) -> dict[str, Any]:
     final_text = "\n\n".join(summary_parts) if summary_parts else "Completed inspecting your Study Library."
     final_text += (
         "\n\n---\n*Ran in **Local Agent Mode** (no API key needed). "
-        "Add a free Gemini API key via **Connect AI** to enable full LLM reasoning and custom essay writing.*"
+        "Add a free Gemini API key to enable full LLM reasoning and custom essay writing.*"
     )
 
     return {
@@ -419,12 +456,11 @@ def run_exam_agent(
     trace: list[dict[str, Any]] = []
     state_updates: dict[str, Any] = {}
     final_text = ""
-    models_to_try = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
 
     for _step in range(max_steps):
         interaction = None
         last_err = None
-        for model_name in models_to_try:
+        for model_name in AGENT_MODELS:
             try:
                 interaction = client.interactions.create(
                     model=model_name,
@@ -456,7 +492,7 @@ def run_exam_agent(
 
         for fc in function_calls:
             args = fc.arguments if isinstance(fc.arguments, dict) else {}
-            result = _execute_tool(fc.name, args, documents, state_updates)
+            result = _run_tool(fc.name, args, documents, state_updates)
             trace.append({"tool": fc.name, "arguments": args, "result": result})
             history.append(
                 {
