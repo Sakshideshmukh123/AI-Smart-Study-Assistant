@@ -1,5 +1,6 @@
 """Document rules: reading uploads and analysing question papers."""
 
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import PurePosixPath
 from uuid import UUID
@@ -9,8 +10,10 @@ from sqlalchemy.orm import Session
 from backend.app.core.errors import ApiError
 from backend.app.models.document import Document
 from backend.app.repositories import documents as repository
+from backend.app.repositories import quizzes
 from backend.app.schemas.documents import DocumentCategory, EvidenceMap, PaperReference, QuestionAnalysis, RepeatedQuestion, Wording
 from services.evidence_map import build_evidence_map
+from services.mastery import topic_results
 from services.pdf_parser import PdfTooLongError, contains_text, extract_pdf_pages
 from services.pyq_engine import run_pyq_analysis
 
@@ -73,25 +76,45 @@ def analyse_questions(session: Session, owner_id: UUID, min_papers: int) -> Ques
     )
 
 
-def evidence_map(session: Session, owner_id: UUID) -> EvidenceMap:
-    """Connect the owner's syllabus topics, past questions and notes."""
+@dataclass
+class TopicMap:
+    """The evidence map together with the documents it was made from."""
+
+    documents: dict[str, Document]
+    counts: dict[DocumentCategory, int]
+    topics: list[dict]
+    unmatched_questions: list[dict]
+
+    def with_references(self, evidence: list[dict]) -> list[dict]:
+        return [{**item, "document": _reference(self.documents[item["document"]])} for item in evidence]
+
+
+def load_topic_map(session: Session, owner_id: UUID, use_quizzes: bool = True) -> TopicMap:
+    """Connect the owner's syllabus topics, past questions, notes and quiz results."""
     documents = {str(d.id): d for d in reversed(repository.list_for_owner(session, owner_id))}
     shelves = {
         category: {key: {"text": d.text} for key, d in documents.items() if d.category == category.value}
         for category in DocumentCategory
     }
-    result = build_evidence_map(shelves[DocumentCategory.SYLLABUS], shelves[DocumentCategory.PYQ], shelves[DocumentCategory.NOTES])
+    result = build_evidence_map(
+        shelves[DocumentCategory.SYLLABUS], shelves[DocumentCategory.PYQ], shelves[DocumentCategory.NOTES],
+        topic_results(quizzes.answers_for_owner(session, owner_id)) if use_quizzes else {},
+    )
+    return TopicMap(documents, {c: len(s) for c, s in shelves.items()}, result["topics"], result["unmatched_questions"])
 
-    def with_references(evidence: list[dict]) -> list[dict]:
-        return [{**item, "document": _reference(documents[item["document"]])} for item in evidence]
 
+def evidence_map(session: Session, owner_id: UUID, use_quizzes: bool) -> EvidenceMap:
+    found = load_topic_map(session, owner_id, use_quizzes)
     return EvidenceMap(
-        total_syllabi=len(shelves[DocumentCategory.SYLLABUS]),
-        total_papers=len(shelves[DocumentCategory.PYQ]),
-        total_notes=len(shelves[DocumentCategory.NOTES]),
+        total_syllabi=found.counts[DocumentCategory.SYLLABUS],
+        total_papers=found.counts[DocumentCategory.PYQ],
+        total_notes=found.counts[DocumentCategory.NOTES],
         topics=[
-            {**topic, "questions": with_references(topic["questions"]), "notes": with_references(topic["notes"])}
-            for topic in result["topics"]
+            {
+                **topic, "questions": found.with_references(topic["questions"]),
+                "notes": found.with_references(topic["notes"]), "can_quiz": bool(topic["passages"]),
+            }
+            for topic in found.topics
         ],
-        unmatched_questions=with_references(result["unmatched_questions"]),
+        unmatched_questions=found.with_references(found.unmatched_questions),
     )

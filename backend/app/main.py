@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.api import documents, health, study
+from backend.app.api import coach, documents, health, quizzes, study
 from backend.app.core.config import Settings
 from backend.app.core.database import Base, build_engine
 from backend.app.core.errors import register_error_handlers
@@ -44,4 +44,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(documents.router, prefix="/api/v1")
     app.include_router(study.router, prefix="/api/v1")
+    app.include_router(quizzes.router, prefix="/api/v1")
+    app.include_router(coach.router, prefix="/api/v1")
     return app

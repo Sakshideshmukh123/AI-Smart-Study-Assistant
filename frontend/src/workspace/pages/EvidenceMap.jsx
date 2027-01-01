@@ -4,7 +4,7 @@ import { useOutletContext } from "react-router";
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader, SearchBar, Select } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useLoad } from "../../lib/useAsync";
-import { NOTES, PRIORITIES } from "../evidence";
+import { NOTES, PRIORITIES, QUIZ_LEVELS } from "../evidence";
 
 const Place = ({ item }) => <p className="text-muted wrap-anywhere">{item.document.filename}{item.page && `, page ${item.page}`}</p>;
 
@@ -15,13 +15,16 @@ const QuestionList = ({ questions }) => (
 function Topic({ topic, totalPapers, role }) {
   const notes = NOTES[topic.notes_status];
   const priority = PRIORITIES[topic.priority];
+  const quiz = QUIZ_LEVELS[topic.quiz.level];
+  const student = role === "student";
   return (
     <li>
       <details className="group">
-        <summary className="grid list-none gap-x-4 gap-y-3 px-5 py-4 hover:bg-sunken md:grid-cols-[minmax(0,1fr)_7rem_9rem_9rem_1.25rem] md:items-center [&::-webkit-details-marker]:hidden">
-          <span><span className="block font-display font-semibold wrap-anywhere">{topic.title}</span>{topic.unit && <span className="text-sm text-muted">{topic.unit}</span>}</span>
+        <summary className={`flex list-none flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 hover:bg-sunken md:grid ${student ? "md:grid-cols-[minmax(0,1fr)_6.5rem_8rem_8rem_7rem_1.25rem]" : "md:grid-cols-[minmax(0,1fr)_7rem_9rem_9rem_1.25rem]"} [&::-webkit-details-marker]:hidden`}>
+          <span className="max-md:w-full"><span className="block font-display font-semibold wrap-anywhere">{topic.title}</span>{topic.unit && <span className="text-sm text-muted">{topic.unit}</span>}</span>
           <span className="text-sm">{totalPapers ? <><strong>{topic.paper_count}</strong> of {totalPapers} papers</> : "No papers yet"}</span>
           <span><Badge tone={notes.tone}>{notes.label}</Badge></span>
+          {student && <span><Badge tone={quiz.tone}>{quiz.label}{topic.quiz.answered > 0 && ` ${topic.quiz.correct}/${topic.quiz.answered}`}</Badge></span>}
           <span><Badge tone={priority.tone}>{totalPapers ? priority[role] : "Unknown"}</Badge></span>
           <ChevronDown aria-hidden className="size-5 text-muted transition-transform group-open:rotate-180 max-md:hidden" />
         </summary>
@@ -35,6 +38,7 @@ function Topic({ topic, totalPapers, role }) {
             {topic.notes.length ? (
               <ul className="space-y-3">{topic.notes.map((n, i) => <li key={i} className="rounded-lg bg-sunken p-3 text-sm leading-6">{n.heading && <p className="font-medium">{n.heading}</p>}<p className="wrap-anywhere">{n.excerpt}</p><Place item={n} /></li>)}</ul>
             ) : <p className="text-sm text-muted">Nothing was found. The notes may be missing, or may use different words.</p>}
+            {student && topic.can_quiz && <Button to={`/student/assessments?topic=${encodeURIComponent(topic.key)}`} variant="secondary" size="sm" className="mt-4">Practise this topic</Button>}
           </section>
         </div>
       </details>
@@ -43,13 +47,13 @@ function Topic({ topic, totalPapers, role }) {
 }
 
 const TEXT = {
-  student: { title: "Exam Evidence Map", description: "See which syllabus topics your past papers ask, and whether your notes cover them. Open a topic to check the proof." },
+  student: { title: "Exam Evidence Map", description: "See which syllabus topics your past papers ask, whether your notes cover them, and how you did in quizzes. Open a topic to check the proof." },
   faculty: { title: "Syllabus Coverage", description: "See which syllabus topics your question papers test, and which ones the course notes explain. Open a topic to check the proof." },
 };
 
 export default function EvidenceMap() {
   const role = useOutletContext();
-  const map = useLoad(api.evidenceMap);
+  const map = useLoad(role === "student" ? api.evidenceMap : api.syllabusCoverage);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const { data } = map;

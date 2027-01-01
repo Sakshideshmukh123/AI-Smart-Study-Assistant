@@ -8,6 +8,7 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from services.mastery import NOT_TESTED
 from services.pyq_engine import parse_questions_from_text, without_number
 from services.text_match import find_acronyms, key_terms
 
@@ -40,6 +41,12 @@ class Topic:
     questions: list[dict] = field(default_factory=list)
     notes: list[dict] = field(default_factory=list)
     notes_status: str = "missing"
+    passages: list[dict] = field(default_factory=list)
+
+    @property
+    def key(self) -> str:
+        """Identifies the topic in saved quiz results, so it must not depend on its position."""
+        return " ".join(re.findall(r"[a-z0-9]+", f"{self.unit} {self.title}".lower()))[:200]
 
 
 def split_pages(text: str) -> list[tuple[int, str]]:
@@ -177,6 +184,8 @@ def _add_notes(matcher: _Matcher, notes_docs: dict) -> None:
                     topic.notes_status = "covered"
                 elif topic.notes_status == "missing":
                     topic.notes_status = "mentioned"
+                for sentence in sentences if topic is main else matching:
+                    topic.passages.append({"document": doc_key, "page": page, "text": sentence})
                 topic.notes.append({
                     "document": doc_key, "page": page, "heading": heading if topic is main else "",
                     "excerpt": (matching or sentences)[0][:300], "main": topic is main,
@@ -186,17 +195,23 @@ def _add_notes(matcher: _Matcher, notes_docs: dict) -> None:
         topic.notes = sorted(topic.notes, key=lambda n: not n["main"])[:MAX_NOTES_PER_TOPIC]
 
 
-def _priority(topic: Topic, total_papers: int) -> str:
+def _priority(topic: Topic, total_papers: int, quiz: dict) -> str:
     asked = len({q["document"] for q in topic.questions})
     if not asked:
         return "not_asked"
     if topic.notes_status == "missing":
         return "find_notes"
-    return "study_first" if asked * 2 >= total_papers else "review"
+    if quiz["level"] == "weak":
+        return "study_first"
+    return "study_first" if asked * 2 >= total_papers and quiz["level"] != "strong" else "review"
 
 
-def build_evidence_map(syllabus: dict, papers: dict, notes: dict) -> dict:
-    """Each argument maps a document key to {"text": ...}. The same keys identify the evidence."""
+def build_evidence_map(syllabus: dict, papers: dict, notes: dict, results: dict | None = None) -> dict:
+    """Each library argument maps a document key to {"text": ...}. The same keys identify the evidence.
+
+    `results` holds quiz results by topic key, from services.mastery.
+    """
+    results = results or {}
     topics = read_topics(syllabus)
     texts = [doc["text"] for shelf in (syllabus, papers, notes) for doc in shelf.values()]
     matcher = _Matcher(topics, find_acronyms(texts))
@@ -212,9 +227,10 @@ def build_evidence_map(syllabus: dict, papers: dict, notes: dict) -> dict:
 
     rows = [
         {
-            "title": t.title, "unit": t.unit, "paper_count": len({q["document"] for q in t.questions}),
-            "priority": _priority(t, len(papers)), "questions": t.questions, "notes_status": t.notes_status,
+            "key": t.key, "title": t.title, "unit": t.unit, "paper_count": len({q["document"] for q in t.questions}),
+            "priority": _priority(t, len(papers), results.get(t.key, NOT_TESTED)), "questions": t.questions, "notes_status": t.notes_status,
             "notes": [{k: v for k, v in n.items() if k != "main"} for n in t.notes],
+            "quiz": results.get(t.key, NOT_TESTED), "passages": t.passages, "syllabus_text": t.text,
         }
         for t in topics
     ]

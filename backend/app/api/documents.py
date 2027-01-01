@@ -57,5 +57,6 @@ def analyse_questions(
 
 
 @router.get("/analysis/evidence-map", tags=["analysis"])
-def read_evidence_map(user: User, session: Db) -> EvidenceMap:
-    return service.evidence_map(session, user.id)
+def read_evidence_map(user: User, session: Db, use_quizzes: bool = True) -> EvidenceMap:
+    """Turn `use_quizzes` off to judge the papers alone, as the faculty view does."""
+    return service.evidence_map(session, user.id, use_quizzes)

@@ -69,7 +69,14 @@ class QuestionEvidence(BaseModel):
     question: str
 
 
+class QuizLevel(BaseModel):
+    correct: int
+    answered: int
+    level: Literal["not_tested", "too_few", "weak", "developing", "strong"]
+
+
 class TopicEvidence(BaseModel):
+    key: str
     title: str
     unit: str
     paper_count: int
@@ -77,6 +84,8 @@ class TopicEvidence(BaseModel):
     questions: list[QuestionEvidence]
     notes_status: Literal["covered", "mentioned", "missing"]
     notes: list[NoteEvidence]
+    quiz: QuizLevel
+    can_quiz: bool = Field(description="The notes have sentences about this topic")
 
 
 class EvidenceMap(BaseModel):
