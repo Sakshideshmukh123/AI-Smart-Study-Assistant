@@ -4,6 +4,7 @@ Universal SaaS-style top navigation header for ExamPrep AI.
 
 import streamlit as st
 from services.gemini_service import GeminiService
+from services.auth_service import ADMIN, STAFF_ROLES, sign_out_user
 
 
 NAV_OPTIONS = [
@@ -14,6 +15,7 @@ NAV_OPTIONS = [
     "Planner",
     "Faculty",
     "AI Agent",
+    "Admin",
 ]
 
 PAGE_DESCRIPTIONS = {
@@ -23,6 +25,7 @@ PAGE_DESCRIPTIONS = {
     "Answers": "Generate mark-wise model answers and export PDF",
     "Planner": "Build a visual timetable and printable study plan",
     "Faculty": "Exam blueprints, syllabus audits, and department insights",
+    "Admin": "Approve staff requests and manage user access",
     "AI Agent": "Run automated multi-step exam preparation with tools",
 }
 
@@ -41,6 +44,37 @@ def navigate_to(page_name: str):
         st.session_state["pending_nav"] = page_name
 
 
+def open_auth_page(mode: str = "Sign in", portal: str = "user"):
+    """Shows the account page. Must run before the auth_mode widget, or be followed by a rerun."""
+    st.session_state.show_auth_page = True
+    st.session_state.auth_portal = portal
+    if portal == "user":
+        st.session_state.auth_mode = mode
+
+
+def close_account_pages():
+    """Leaves the sign-in or profile page and returns to the normal page view."""
+    st.session_state.show_auth_page = False
+    st.session_state.show_profile_page = False
+
+
+def open_profile_page():
+    """Shows the signed-in user's profile."""
+    close_account_pages()
+    st.session_state.show_profile_page = True
+
+
+def sign_out(user: dict):
+    """Ends the session and returns to the public site."""
+    try:
+        sign_out_user(user)
+    except Exception:
+        # Clearing the local session still signs the user out of this app.
+        pass
+    st.session_state.clear()
+    st.rerun()
+
+
 def render_navbar() -> str:
     """
     Renders a clean, full-width universal website header with:
@@ -48,15 +82,39 @@ def render_navbar() -> str:
       - Crisp underline-style navigation links (center)
       - API status action button (right)
     """
+    user = st.session_state.get("user") or {}
+    nav_options = list(NAV_OPTIONS)
+    if user.get("role") not in STAFF_ROLES:
+        nav_options.remove("Faculty")
+    if user.get("role") != ADMIN:
+        nav_options.remove("Admin")
+
     pending = st.session_state.pop("pending_nav", None)
-    if pending in NAV_OPTIONS:
+    if pending in nav_options:
         st.session_state["active_view"] = pending
         st.session_state["main_nav"] = pending
+        close_account_pages()
+    elif pending == "Faculty":
+        # The public Home page links here, but the hub needs a staff account.
+        if user:
+            st.toast("The Faculty Hub needs Faculty or Department / HOD access.")
+        else:
+            st.session_state.auth_notice = "Sign in with a Faculty or Department / HOD account to open the Faculty Hub."
+            open_auth_page()
 
-    if "active_view" not in st.session_state or st.session_state["active_view"] not in NAV_OPTIONS:
+    if "active_view" not in st.session_state or st.session_state["active_view"] not in nav_options:
         st.session_state["active_view"] = "Home"
-    if "main_nav" not in st.session_state:
+    if st.session_state.get("main_nav") not in nav_options:
         st.session_state["main_nav"] = st.session_state["active_view"]
+
+    # Account pages are not menu items, so no menu item is highlighted on them.
+    account_page = None
+    if st.session_state.get("show_auth_page"):
+        account_page = ("Account", "Sign in or create an account")
+    elif user and st.session_state.get("show_profile_page"):
+        account_page = ("Profile", "Your details and study activity")
+    if account_page:
+        st.session_state["main_nav"] = None
 
     gemini = GeminiService(st.session_state.api_key)
     has_key = gemini.is_connected
@@ -65,7 +123,7 @@ def render_navbar() -> str:
 
     st.markdown('<div class="site-header-anchor"></div>', unsafe_allow_html=True)
 
-    col_logo, col_nav, col_actions = st.columns([2.0, 7.6, 1.8], vertical_alignment="center")
+    col_logo, col_nav, col_actions = st.columns([1.7, 6.6, 3.0], vertical_alignment="center")
 
     with col_logo:
         st.markdown(
@@ -84,48 +142,74 @@ def render_navbar() -> str:
     with col_nav:
         selected_page = st.segmented_control(
             "Navigation",
-            options=NAV_OPTIONS,
+            options=nav_options,
             key="main_nav",
+            on_change=close_account_pages,
             label_visibility="collapsed",
         ) or st.session_state["active_view"]
         st.session_state["active_view"] = selected_page
 
     with col_actions:
-        with st.popover(status_text, use_container_width=True):
-            st.markdown(
-                f"""
-                <div style="display:flex; align-items:center; gap:0.45rem; margin-bottom:0.4rem;">
-                    <span style="width:8px; height:8px; border-radius:50%; background:{dot_color}; display:inline-block;"></span>
-                    <span style="font-weight:700; color:#0F172A; font-size:0.95rem;">Google Gemini API Key</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.caption(
-                "Required for Answer Studio, Study Planner, and AI Agent. "
-                "Uploads and PYQ analysis work without a key."
-            )
+        action_ai, action_account = st.columns([1, 2.2])
+        with action_ai:
+            with st.popover("AI", use_container_width=True):
+                st.markdown(
+                    f"""
+                    <div style="display:flex; align-items:center; gap:0.45rem; margin-bottom:0.4rem;">
+                        <span style="width:8px; height:8px; border-radius:50%; background:{dot_color}; display:inline-block;"></span>
+                        <span style="font-weight:700; color:#0F172A; font-size:0.95rem;">Google Gemini API Key</span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                st.caption(
+                    "Required for Answer Studio, Study Planner, and AI Agent. "
+                    "Uploads and PYQ analysis work without a key."
+                )
 
-            entered_key = st.text_input(
-                "API Key",
-                value=st.session_state.api_key,
-                type="password",
-                placeholder="Paste your Gemini API key...",
-                label_visibility="collapsed",
-            )
+                entered_key = st.text_input(
+                    "API Key",
+                    value=st.session_state.api_key,
+                    type="password",
+                    placeholder="Paste your Gemini API key...",
+                    label_visibility="collapsed",
+                )
 
-            if entered_key != st.session_state.api_key:
-                st.session_state.api_key = entered_key
-                st.rerun()
+                if entered_key != st.session_state.api_key:
+                    st.session_state.api_key = entered_key
+                    st.rerun()
 
-            if has_key:
-                st.success("API key is active and ready.")
+                if has_key:
+                    st.success("API key is active and ready.")
+                else:
+                    st.info("Get a free key at [Google AI Studio](https://aistudio.google.com/apikey).")
+
+        with action_account:
+            if user:
+                with st.popover(user.get("full_name", "Account"), use_container_width=True):
+                    st.caption(user.get("email", ""))
+                    st.write(f"Role: **{user.get('role', 'Student')}**")
+                    if user.get("requested_role"):
+                        st.caption(f"{user['requested_role']} access is waiting for approval.")
+                    if st.button("View profile", key="open_profile", use_container_width=True):
+                        open_profile_page()
+                        st.rerun()
+                    if st.button("Sign out", key="sign_out_button", use_container_width=True):
+                        sign_out(user)
             else:
-                st.info("Get a free key at [Google AI Studio](https://aistudio.google.com/apikey).")
+                sign_in_col, signup_col = st.columns(2)
+                with sign_in_col:
+                    if st.button("Log in", key="open_login", use_container_width=True):
+                        open_auth_page("Sign in")
+                        st.rerun()
+                with signup_col:
+                    if st.button("Sign up", key="open_signup", type="primary", use_container_width=True):
+                        open_auth_page("Create account")
+                        st.rerun()
 
     st.markdown('<div class="site-header-border"></div>', unsafe_allow_html=True)
 
-    page_desc = PAGE_DESCRIPTIONS.get(selected_page, "")
+    page_title, page_desc = account_page or (selected_page, PAGE_DESCRIPTIONS.get(selected_page, ""))
     total_docs = sum(len(v) for v in st.session_state.documents.values())
     st.markdown(
         f"""
@@ -133,7 +217,7 @@ def render_navbar() -> str:
             <div class="site-breadcrumb">
                 <span class="crumb-root">ExamPrep AI</span>
                 <span class="crumb-sep">/</span>
-                <span class="crumb-active">{selected_page}</span>
+                <span class="crumb-active">{page_title}</span>
                 <span class="crumb-desc">{page_desc}</span>
             </div>
             <div class="site-status-pill">

@@ -2,9 +2,10 @@
 Study library management view with 1-Click Sample Dataset Loader and PDF uploads.
 """
 
+import html
 import os
 import streamlit as st
-from services.pdf_parser import extract_pdf_pages
+from services.pdf_parser import contains_text, extract_pdf_pages
 
 
 SAMPLE_FILES = {
@@ -114,11 +115,20 @@ def render_library_view():
             )
 
             if files:
+                # Streamlit keeps files in the upload box, so remember which were handled.
+                # Otherwise deleted files come back and every PDF is read on every click.
+                handled = st.session_state.setdefault("handled_uploads", set())
                 for f in files:
+                    if f.file_id in handled:
+                        continue
+                    handled.add(f.file_id)
                     try:
                         text, pages = extract_pdf_pages(f)
+                        if not contains_text(text):
+                            st.warning(f"{f.name} has no readable text. It may be a scanned document, which is not supported yet.")
+                            continue
                         st.session_state.documents[cat][f.name] = {"text": text, "pages": pages}
-                        st.markdown(f"<div class='notice-success'><b>{f.name}</b> successfully processed ({pages} pages).</div>", unsafe_allow_html=True)
+                        st.markdown(f"<div class='notice-success'><b>{html.escape(f.name)}</b> successfully processed ({pages} pages).</div>", unsafe_allow_html=True)
                     except Exception as e:
                         st.error(f"Error reading {f.name}: {e}")
 

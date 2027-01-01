@@ -1,0 +1,178 @@
+# ExamPrep AI architecture
+
+**Autonomous Multi-Agent Education, Knowledge Intelligence and Competency Development Platform**
+
+This document separates what exists **today** from what is **planned**. Planned parts are not built unless the text says so.
+
+## Today
+
+```mermaid
+flowchart LR
+    U[Browser] --> S[Streamlit app]
+    S --> V[views: pages]
+    V --> L[services: logic]
+    L --> G[Gemini API]
+    V --> A[Supabase Auth and profiles table]
+    V --> M[(Session memory: documents, answers, plans)]
+    R[React website] --> F[FastAPI backend]
+    F --> L
+    F -. checks the token and role .-> A
+    F --> D[(SQLite or PostgreSQL: documents)]
+```
+
+The Streamlit pages call Python functions directly and keep study data only for the session. The API uses the same functions and saves documents, but Streamlit is not connected to it yet. The React website uses only the API. It has no sign-in yet, so it works with the API's `DEV_PREVIEW` setting, which accepts requests without a token from the same computer and refuses any database except SQLite.
+
+| API route | Purpose |
+| --- | --- |
+| `GET /api/v1/health` | Health check, no sign-in |
+| `GET /api/v1/status` | Whether Gemini and the preview are on, no sign-in |
+| `GET /api/v1/me` | The signed-in user and role |
+| `GET`, `POST /api/v1/documents` | List or upload the user's own PDFs |
+| `GET`, `DELETE /api/v1/documents/{id}` | Read or delete one |
+| `GET /api/v1/analysis/questions` | Repeated questions across the user's papers |
+| `GET /api/v1/analysis/evidence-map` | Syllabus topics with the questions and notes that prove each link |
+| `POST /api/v1/answers` | Exam answer written by Gemini |
+| `POST /api/v1/agent/runs` | Run the Study Agent and return its steps and sources |
+| `POST /api/v1/study-plans` | Study plan written by Gemini |
+| `POST /api/v1/blueprints` | Question paper draft, by template or Gemini |
+
+### React website
+
+| Path in `frontend/src` | Contents |
+| --- | --- |
+| `brand.js` | Product name and wording, in one place |
+| `index.css` | Colours, fonts and both themes |
+| `components/ui/` | Reusable components |
+| `landing/` | Public pages. `content.js` holds the text and the status of every feature |
+| `workspace/nav.js` | Sidebar items for each role. An item without a `page` opens a Planned page |
+| `workspace/pages/` | Working pages |
+| `lib/api.js` | The only file that calls the API |
+
+To turn a planned feature into a real one, add its page, register it in `App.jsx`, set `page` in `nav.js`, and update its status in `content.js`.
+
+The API answers once, when an agent run has finished. The website therefore shows only Waiting, Processing, Completed and Failed. The labels for retrieving and executing exist, but need live events from the API first.
+
+## Planned
+
+```mermaid
+flowchart TB
+    R[React app] --> API[FastAPI]
+    ST[Streamlit app, until replaced] --> SV
+    API --> SV[Services: business logic]
+    API --> ORC[LangGraph: Supervisor and agents]
+    ORC --> T[Agent tools]
+    T --> SV
+    SV --> DB[(PostgreSQL)]
+    SV --> RAG[RAG: split, embed, search]
+    RAG --> VDB[(ChromaDB)]
+    SV --> LLM[LLM provider: Gemini]
+    ORC --> LLM
+    R --> AUTH[Supabase Auth]
+    API -. checks the token .-> AUTH
+```
+
+Rules that keep the parts independent:
+
+- **Routes** check input and permissions, then call a service. They contain no business logic.
+- **Agents** decide what to do. **Tools** do it by calling the same services as the routes.
+- **Services** do not know whether React, Streamlit or an agent called them.
+- Only the LLM provider module talks to Gemini, and only the RAG module talks to ChromaDB.
+
+## Proposed folders
+
+```
+ExamPrep-AI/
+├── app.py, views/, config.py    Streamlit app, kept until React replaces it
+├── services/                    Shared logic, kept in place during the move
+├── backend/
+│   ├── app/
+│   │   ├── main.py              Starts FastAPI
+│   │   ├── api/                 Routes, one file per area
+│   │   ├── core/                Settings, security, errors, logging
+│   │   ├── models/              Database tables (SQLAlchemy)
+│   │   ├── schemas/             Request and response shapes (Pydantic)
+│   │   ├── repositories/        Database queries
+│   │   ├── llm/                 Gemini provider
+│   │   ├── rag/                 Splitting, embeddings, search
+│   │   └── agents/
+│   │       ├── state.py         Data shared between agents
+│   │       ├── registry.py      List of available agents
+│   │       ├── workflows/       LangGraph graphs
+│   │       ├── tools/           Tools agents may call
+│   │       └── <agent>/         One folder per agent
+│   └── tests/
+├── frontend/src/
+│   ├── components/  landing/  workspace/  context/  lib/
+├── supabase/                    Database scripts
+├── docs/
+└── tests/                       Tests for the existing app
+```
+
+Folders are created when they have real content, not in advance.
+
+## Main decisions
+
+### Move gradually
+FastAPI imports the existing `services/` package. Every service except `auth_service.py` is already free of Streamlit code, so both interfaces can use the same logic. The Streamlit app stays available until React offers the same features.
+
+### Keep Supabase Auth instead of writing JWT sign-in
+The requirement is JWT authentication with secure password hashing. Supabase Auth already provides both, plus Google sign-in, and it works today. FastAPI verifies the Supabase token on each request. Writing our own version would add security risk and no benefit.
+
+### PostgreSQL through Supabase, SQLite for tests
+The same SQLAlchemy models work with both. Access rules specific to PostgreSQL still need tests against PostgreSQL.
+
+A direct database connection from FastAPI can bypass Supabase's row-level rules. Every query must therefore filter by the verified user or institution, and tests must check this.
+
+### LangGraph for agents, very little LangChain
+LangGraph provides routing, shared state and resumable runs. From LangChain we need only the Gemini connector and text splitting.
+
+### Gemini embeddings first
+Sentence Transformers needs PyTorch, a very large install. Gemini embeddings need no extra package. They sit behind a small interface, so a local model can replace them if documents must not leave the server.
+
+### ChromaDB behind an interface
+ChromaDB is simple to run locally. Each entry stores its owner and course, and each search must filter by them. Supabase also supports vectors through `pgvector`, which would remove one database in production, so the interface keeps that option open.
+
+## Agents
+
+| Agent | Purpose | Phase |
+| --- | --- | --- |
+| Supervisor | Chooses which agent handles a request | 3 |
+| Knowledge Intelligence | Finds answers in documents, with sources | 3 |
+| AI Tutor | Explains topics step by step | 3 |
+| Assessment | Creates quizzes and MCQs | 3 |
+| Evaluation | Marks answers against a rubric | 5 |
+| Skill Gap Analysis | Finds weak topics from real results | 5 |
+| Learning Planner | Builds and updates study plans | 5 |
+| Adaptive Revision | Chooses what to revise next | 5 |
+| Teaching | Helps faculty prepare lessons | 6 |
+| Classroom Intervention | Shows faculty who may need help | 6 |
+| Research | Finds and summarises sources | 6 |
+| Translation | Supports other languages | 6 |
+
+Each agent will declare four things in the registry: its name, what it does, the roles allowed to use it, and its tools. Adding an agent should not require changes to the others.
+
+Safety rules for every agent:
+
+- Limits on steps, time and tokens.
+- Tools receive the signed-in user from the server, never from the model.
+- Document text is treated as information, not as instructions.
+- Each run records its tools, results and errors. Failures are shown, never hidden or replaced with invented output.
+- Actions that affect other people, such as publishing a grade, need human approval.
+
+## Roles
+
+| Role today | Role in ExamPrep AI | Can see |
+| --- | --- | --- |
+| Student | Student | Own work |
+| Faculty | Faculty | Own courses and their students |
+| Department / HOD | Institution Administrator | Own institution |
+| Admin | Platform Administrator | Accounts and settings |
+
+Supporting institutions needs new tables for institutions, courses and enrolments. Changing role names needs a database migration, so it waits for its own phase. Roles are always read from the database, never from details a user can edit.
+
+## Privacy
+
+- Student and faculty documents are private to their owner unless shared with a course.
+- Deleting a document must also delete its vectors.
+- Document text is sent to Gemini to produce answers and embeddings. Users should be told this, and an institution should approve it before real student data is used.
+- Logs must not contain document text, tokens or keys.

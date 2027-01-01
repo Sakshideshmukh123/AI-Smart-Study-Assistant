@@ -4,16 +4,13 @@ AI Model Answer Studio view with marks calibration, academic rubrics, and direct
 
 from datetime import datetime
 import streamlit as st
-from services.gemini_service import GeminiService
+from services.answer_writer import MAX_CONTEXT_CHARS, build_context, write_answer
+from services.gemini_service import GeminiError, GeminiService
 from services.report_generator import generate_answer_pdf, REPORTLAB_AVAILABLE
 
 
-def _get_context_summary(max_chars: int = 3500) -> str:
-    chunks = []
-    for cat, docs in st.session_state.documents.items():
-        for name, data in docs.items():
-            chunks.append(f"[{cat}: {name}]\n{data['text'][:1500]}")
-    return "\n\n".join(chunks)[:max_chars]
+def _get_context_summary(max_chars: int = MAX_CONTEXT_CHARS) -> str:
+    return build_context(st.session_state.documents, max_chars)
 
 
 def render_answer_view():
@@ -21,11 +18,13 @@ def render_answer_view():
     st.markdown("### **AI Exam Answer Studio**")
     st.caption("Generate structured, university-rubric answers calibrated by marks with direct A4 PDF export.")
 
-    preset_q = st.session_state.pop("target_question", "")
+    # A question sent from PYQ Trends becomes the value of the text box itself.
+    if st.session_state.get("target_question"):
+        st.session_state["answer_question"] = st.session_state.pop("target_question")
 
     question_text = st.text_area(
         "Exam Question:",
-        value=preset_q,
+        key="answer_question",
         height=90,
         placeholder="e.g. Explain the difference between Supervised and Unsupervised Learning with suitable diagrams and examples."
     )
@@ -68,26 +67,15 @@ def render_answer_view():
         if "Materials" in source_context or "Combined" in source_context:
             ctx = _get_context_summary()
 
-        system_instruction = (
-            "You are a strict, experienced university professor and chief examiner. "
-            "Write a high-scoring, structured exam answer formatted strictly for university papers. "
-            "Use clear headings, bold keywords, numbered formulas, and bullet points. "
-            f"Tailor the depth strictly to the {marks_selected} standard."
-        )
-
-        user_prompt = f"Question: {question_text}\nMarks: {marks_selected}\nSubject: {subject_name or 'General'}"
-        if ctx:
-            user_prompt += f"\n\nReference Material from Course Notes & Syllabus:\n{ctx}"
-
-        if inc_rubric:
-            user_prompt += "\n\nInclude a section: '## Evaluator Marking Scheme' detailing marks distribution."
-        if inc_mnemonic:
-            user_prompt += "\n\nInclude a section: '## Exam Hall Memory Trick' with a memorable acronym or mnemonic."
-        if inc_pitfalls:
-            user_prompt += "\n\nInclude a section: '## Common Mistakes to Avoid' pointing out where students lose marks."
-
         with st.spinner("Drafting professor-grade model answer..."):
-            answer = gemini.ask(user_prompt, system=system_instruction)
+            try:
+                answer = write_answer(
+                    gemini, question_text, marks_selected, subject_name, ctx,
+                    rubric=inc_rubric, mnemonic=inc_mnemonic, pitfalls=inc_pitfalls,
+                )
+            except GeminiError as exc:
+                st.error(str(exc))
+                return
 
         st.session_state.generated_answers[question_text] = {
             "answer": answer,
@@ -98,12 +86,9 @@ def render_answer_view():
     # Render Answer, PDF Download & Self-Assessment Rubric
     if question_text in st.session_state.generated_answers:
         data = st.session_state.generated_answers[question_text]
-        st.markdown(f"""
-        <div class="model-answer-view">
-            <h4 style="color:#0284C7;margin-top:0;">Model Answer ({data['marks']})</h4>
-            {data['answer']}
-        </div>
-        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(f"#### Model Answer ({data['marks']})")
+            st.markdown(data["answer"])
 
         st.markdown("<br>", unsafe_allow_html=True)
 

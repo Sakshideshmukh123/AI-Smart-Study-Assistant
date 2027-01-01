@@ -1,102 +1,127 @@
-# 🎓 ExamPrep AI — Smart University Exam Preparation Platform
+# ExamPrep AI
 
-An intelligent, full-stack university exam assistant built with **Streamlit**, **Google Gemini AI**, **ReportLab**, and **Matplotlib**. 
+**Autonomous Multi-Agent Education, Knowledge Intelligence and Competency Development Platform**
 
-Designed to streamline revision by identifying question trends across past year papers, generating marks-calibrated model answers with 1-click A4 PDF export, and creating automated visual study timetables.
+*Empowering Educators. Personalizing Learning. Connecting Knowledge.*
 
----
+ExamPrep AI is a study and teaching assistant for university students and faculty. This repository contains the original Streamlit app, a new React website, the API behind it, and the plan for turning it into a multi-agent platform.
 
-## ✨ Features
+## What makes it different
 
-- 📂 **Study Materials Library**: Upload and organize course documents across **Syllabus**, **PYQ Papers**, and **Faculty Notes** with live text previews.
-- 🔍 **PYQ Trends Analyzer**: Pattern-matches and normalizes questions across multiple exam papers to highlight high-frequency, repeated topics with priority badges.
-- ✍️ **AI Model Answer Studio**: Generates structured, professor-grade answers calibrated for **2 Marks**, **5 Marks**, or **10 Marks**. One-click export to printable **A4 PDF**.
-- 📅 **Visual Study Planner**: Builds day-by-day revision timetables based on target exam dates and available study hours, exporting to:
-  - 🖼️ **Visual Schedule Card (PNG)**: Clean lockscreen-friendly schedule.
-  - 📄 **A4 Master Timetable (PDF)**: Printable revision roadmap.
+Most study tools wait for a question. The **Exam Evidence Map** shows what to study next and proves why. It connects every syllabus topic to the past questions that asked it and the notes that explain it, with the file and page for each. Faculty use the same map to find topics their papers never test. It runs without AI or an API key, and its accuracy is [measured](docs/MATCHING_EVALUATION.md).
 
----
+## What works today
 
-## 🏗️ Project Architecture
+- **Exam Evidence Map:** in the React website, for students and faculty.
+- **Library:** upload syllabus, notes and past papers as PDFs.
+- **PYQ Trends:** extract exam questions and count repeats across papers, including reworded ones.
+- **Answers:** write 2, 5 or 10 mark answers with Gemini and export them as PDF.
+- **Planner:** create a study timetable with Gemini and export it as PDF or PNG.
+- **AI Agent:** give one goal and let Gemini choose from five tools. Without a key, a simpler rule-based mode runs instead.
+- **Faculty hub:** exam blueprints and a basic syllabus check.
+- **React website:** a landing page, plus student and faculty workspaces. Document upload, the Study Agent, model answers, study plans, past paper analysis and question papers use the real API. Everything else is labelled Planned.
+- **API:** private document storage, question analysis, answers, agent runs, study plans and question papers. The React website uses it. The Streamlit app does not yet.
+- **Accounts:** email and Google sign-in, profiles, roles, and an admin page (Streamlit app only).
 
-The project follows a clean, decoupled modular structure designed for maintainability and scalability:
+## What does not work yet
 
-```
-ExamPrep-AI/
-├── app.py                      # Main application orchestrator & router
-├── config.py                   # Global constants, theme tokens, and custom CSS
-├── requirements.txt            # Project dependencies
-├── services/                   # Core business logic and rendering engines
-│   ├── __init__.py
-│   ├── gemini_service.py       # Google Gemini SDK wrapper & model routing
-│   ├── pdf_parser.py           # PDF text extraction and page counting
-│   ├── pyq_engine.py           # Question parsing, regex normalization & ranking
-│   ├── report_generator.py     # ReportLab A4 PDF generator (answers & plans)
-│   └── visualizer.py           # Matplotlib timetable card visualizer
-└── views/                      # UI view components
-    ├── __init__.py
-    ├── navbar.py               # Top navigation bar & API key modal
-    ├── home_view.py            # Overview dashboard & metric highlights
-    ├── library_view.py         # File upload dropzones & management
-    ├── pyq_view.py             # PYQ repetition trends & filters
-    ├── answer_view.py          # AI answer generator & PDF export
-    └── planner_view.py         # Timetable generation & visual exports
-```
+- RAG and multiple agents are **planned, not built**. So are quizzes, MCQs and notes generation.
+- The React website has no sign-in yet. Its workspaces open only as a labelled development preview.
+- In the Streamlit app, documents, answers and plans are lost when the page is refreshed.
+- Questions are matched by shared words, so some links are missed. See the [evaluation](docs/MATCHING_EVALUATION.md).
+- Scanned PDFs are not supported.
 
----
+Bugs and limits are listed in the [codebase analysis](docs/CODEBASE_ANALYSIS.md).
 
-## 🚀 Quickstart
+## Run it
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/your-username/ExamPrep-AI.git
-cd ExamPrep-AI
-```
+You need Python 3.12. The commands are for Windows PowerShell, in this folder.
 
-### 2. Create and activate a virtual environment
-```bash
+```powershell
 python -m venv venv
-
-# Windows (PowerShell)
-.\venv\Scripts\Activate.ps1
-
-# Linux / macOS
-source venv/bin/activate
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-### 3. Install dependencies
-```bash
-pip install -r requirements.txt
+Open http://localhost:8501. On macOS or Linux, use `venv/bin/python` instead.
+
+To try it quickly, open **Library** and click **Load Sample Dataset**. The library, question analysis and rule-based agent need no keys.
+
+### Run the API (optional)
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\venv\Scripts\python.exe -m uvicorn backend.app.main:create_app --factory --reload
 ```
 
-### 4. Configure Gemini API Key (Optional)
-You can set your API key as an environment variable or enter it directly within the web app:
-```bash
-# Windows (PowerShell)
-$env:GEMINI_API_KEY = "your-api-key"
+Open http://localhost:8000/docs for the interactive documentation. The API reads the Supabase settings you already entered for the app, and saves documents in a local SQLite file under `data/`. Every route except the health and status checks needs a Supabase access token, unless the development preview below is on.
 
-# Linux / macOS
-export GEMINI_API_KEY="your-api-key"
+To store documents in Supabase instead, run [supabase/documents.sql](supabase/documents.sql) and set `DATABASE_URL`.
+
+### Run the React website
+
+You need Node.js 22.12 or newer, and the API packages from the step above. Use two terminals, both starting in this folder.
+
+Terminal 1, the API with the development preview on:
+
+```powershell
+$env:DEV_PREVIEW = "true"
+.\venv\Scripts\python.exe -m uvicorn backend.app.main:create_app --factory --port 8000
 ```
-> *Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).*
 
-### 5. Launch the application
-```bash
-streamlit run app.py
+Terminal 2, the website:
+
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
-Open your browser at `http://localhost:8501`.
 
----
+Open http://localhost:5173.
 
-## 🛠️ Tech Stack
+`DEV_PREVIEW` lets this computer use the API without signing in. It works only with SQLite and only for requests from the same computer. Never turn it on for a public server.
 
-- **Frontend & App Framework**: [Streamlit](https://streamlit.io/)
-- **Large Language Model**: [Google Gemini](https://ai.google.dev/) via `google-genai` SDK
-- **PDF Extraction**: [pypdf](https://pypi.org/project/pypdf/)
-- **PDF Generation**: [ReportLab](https://www.reportlab.com/)
-- **Visual Data Cards**: [Matplotlib](https://matplotlib.org/) & [Pillow](https://python-pillow.org/)
+`npm run build` creates the production files in `frontend/dist`. Workspace previews are closed in that build unless you set `VITE_ENABLE_PREVIEW=true`.
 
----
+### Settings
 
-## 📄 License
-Distributed under the MIT License. See `LICENSE` for more information.
+[.env.example](.env.example) lists every setting. None of them belong in Git.
+
+- **Gemini:** set `GEMINI_API_KEY` before starting the app, or paste a key under **AI** in the header.
+  ```powershell
+  $env:GEMINI_API_KEY = "your-key"
+  ```
+- **Accounts:** add your Supabase details to `.streamlit/secrets.toml` by following [AUTH_SETUP.md](AUTH_SETUP.md). Everything except sign-in works without them.
+
+## Test it
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\venv\Scripts\python.exe -m pytest
+cd frontend
+npm test
+```
+
+Expected result: **98 passed** for Python and **38 passed** for the website. The tests use no network, keys or real accounts.
+
+## Technology
+
+| Area | Today | Planned |
+| --- | --- | --- |
+| Interface | React, Vite and Tailwind CSS (preview), Streamlit | React only |
+| API | FastAPI | The same |
+| AI | Gemini | Gemini with LangGraph |
+| Document search | None | ChromaDB |
+| Accounts | Supabase Auth | The same |
+| Saved documents | SQLAlchemy with SQLite or PostgreSQL (API only) | PostgreSQL |
+| Export | ReportLab, Matplotlib | The same |
+
+## Documents
+
+- [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): phases and the next changes
+- [ARCHITECTURE.md](ARCHITECTURE.md): current and planned design
+- [docs/MATCHING_EVALUATION.md](docs/MATCHING_EVALUATION.md): how accurate the question matching is
+- [docs/CODEBASE_ANALYSIS.md](docs/CODEBASE_ANALYSIS.md): features, bugs and limits
+- [AUTH_SETUP.md](AUTH_SETUP.md): accounts and Google sign-in
+
+No licence has been chosen yet.
