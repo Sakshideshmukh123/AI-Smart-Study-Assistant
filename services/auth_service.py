@@ -75,7 +75,7 @@ def describe_error(exc: Exception) -> str:
         "email_address_invalid": "Enter a valid email address.",
         "validation_failed": "Check the email address and password, then try again.",
         "email_address_not_authorized": (
-            "Supabase cannot email this address yet. See the email confirmation step in AUTH_SETUP.md."
+            "Supabase cannot email this address yet. Set up custom SMTP in Supabase, or turn off Confirm email for local tests."
         ),
         "over_email_send_rate_limit": "Too many confirmation emails were requested. Try again later.",
         "over_request_rate_limit": "Too many attempts. Wait a few minutes and try again.",

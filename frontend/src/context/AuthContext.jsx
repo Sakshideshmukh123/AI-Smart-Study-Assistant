@@ -17,7 +17,7 @@ const MESSAGES = {
   weak_password: "That password is too weak. Use a longer one with a mix of characters.",
   same_password: "Choose a password that is different from the old one.",
   email_address_invalid: "Enter a valid email address.",
-  email_address_not_authorized: "Supabase cannot email this address yet. See AUTH_SETUP.md.",
+  email_address_not_authorized: "We cannot send email to this address yet. Try Continue with Google, or contact the site owner.",
   over_email_send_rate_limit: "Too many emails were requested. Try again later.",
   over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
   signup_disabled: "New registrations are turned off.",

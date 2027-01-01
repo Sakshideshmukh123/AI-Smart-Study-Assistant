@@ -118,7 +118,7 @@ Open http://localhost:5173.
 
 `DEV_PREVIEW` lets this computer use the API without signing in. It works only with SQLite and only for requests from the same computer. Never turn it on for a public server.
 
-`npm run build` creates the production files in `frontend/dist`. Without `DEV_PREVIEW`, the workspaces ask for sign-in. That needs the Supabase settings from [AUTH_SETUP.md](AUTH_SETUP.md).
+`npm run build` creates the production files in `frontend/dist`. Without `DEV_PREVIEW`, the workspaces ask for sign-in. That needs the Supabase settings from the Supabase dashboard.
 
 ### Settings
 
@@ -128,7 +128,7 @@ Open http://localhost:5173.
   ```powershell
   $env:GEMINI_API_KEY = "your-key"
   ```
-- **Accounts:** add your Supabase details to `.streamlit/secrets.toml` by following [AUTH_SETUP.md](AUTH_SETUP.md). Everything except sign-in works without them.
+- **Accounts:** add your Supabase details to `.streamlit/secrets.toml` and run `supabase/schema.sql` in the Supabase SQL Editor. Everything except sign-in works without them.
 
 ## Test it
 
@@ -164,14 +164,12 @@ $env:GEMINI_API_KEY = "your-key"
 
 ## Documents
 
-- [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): phases and the next changes
 - [ARCHITECTURE.md](ARCHITECTURE.md): parts, data and API routes
 - [Architecture diagram](docs/architecture_diagram.png): how the parts fit together
 - [docs/MATCHING_EVALUATION.md](docs/MATCHING_EVALUATION.md): how accurate the question matching is
-- [AUTH_SETUP.md](AUTH_SETUP.md): accounts and Google sign-in
 
 No licence has been chosen yet.
 
 ## Put it online
 
-See [DEPLOY.md](DEPLOY.md).
+The `Dockerfile` packs the website and the API into one service, and `render.yaml` sets it up on Render. It needs `DATABASE_URL` (PostgreSQL), `SUPABASE_URL`, `SUPABASE_KEY` and `GEMINI_API_KEY`. Run `supabase/schema.sql` first. The other tables are created when the service starts.

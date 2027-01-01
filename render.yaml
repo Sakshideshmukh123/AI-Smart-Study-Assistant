@@ -1,4 +1,4 @@
-# Render Blueprint. See DEPLOY.md. Values marked "sync: false" are typed in Render and never saved here.
+# Render Blueprint. Values marked "sync: false" are typed in Render and never saved here.
 services:
   - type: web
     name: examprep-ai

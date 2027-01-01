@@ -1,4 +1,4 @@
-# The website and the API in one service. See DEPLOY.md.
+# The website and the API in one service.
 FROM node:22-slim AS website
 WORKDIR /site
 COPY frontend/package.json frontend/package-lock.json ./

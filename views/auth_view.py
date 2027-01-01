@@ -216,7 +216,7 @@ def render_auth_view() -> None:
         get_supabase_client()
     except Exception as exc:
         st.error(str(exc))
-        st.caption("Add your Supabase settings to `.streamlit/secrets.toml` as described in `AUTH_SETUP.md`.")
+        st.caption("Add your Supabase settings to `.streamlit/secrets.toml`, and run `supabase/schema.sql` in Supabase.")
         return
 
     left, right = st.columns([1.08, 0.92], gap="large", vertical_alignment="center")

@@ -124,7 +124,7 @@ revoke all on table public.profiles from anon, authenticated;
 grant select on table public.profiles to authenticated;
 grant update (role, requested_role, is_active) on table public.profiles to authenticated;
 
--- Remove the policies from the first version of AUTH_SETUP.md. The insert one
+-- Remove the policies from the first version of this setup. The insert one
 -- allowed a user to give themselves any role.
 drop policy if exists "Users can create their own profile" on public.profiles;
 drop policy if exists "Users can read their own profile" on public.profiles;
