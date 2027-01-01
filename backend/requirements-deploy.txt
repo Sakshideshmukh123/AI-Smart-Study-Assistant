@@ -1,0 +1,6 @@
+# Everything the deployed API needs. The Streamlit app is not part of it.
+-r requirements.txt
+google-genai==3.6.1
+matplotlib==3.11.2
+pillow==13.0.0
+reportlab==5.1.0

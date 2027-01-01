@@ -4,6 +4,8 @@ Tokens are signed with a throwaway key and verified by the real code. Only the t
 Supabase network calls (public key and profile) are replaced.
 """
 
+import os
+import shutil
 import time
 from uuid import uuid4
 
@@ -14,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.core import security
 from backend.app.core.config import Settings
+from backend.app.core.database import Base, build_engine, migrate
 from backend.app.main import create_app
 from tests.conftest import ROOT, SAMPLES
 
@@ -34,11 +37,35 @@ def profiles():
     return {user: {"role": "Student", "is_active": True} for user in (ALICE, BOB)}
 
 
+@pytest.fixture(scope="session")
+def migrated_database(tmp_path_factory):
+    """An empty database with every migration applied. Tests copy it, which is much faster than migrating each time."""
+    path = tmp_path_factory.mktemp("database") / "empty.db"
+    engine = build_engine(f"sqlite:///{path}")
+    migrate(engine)
+    engine.dispose()
+    return path
+
+
+def clear_postgres(database_url):
+    engine = build_engine(database_url)
+    migrate(engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("truncate " + ", ".join(t.name for t in Base.metadata.sorted_tables) + " cascade")
+    engine.dispose()
+
+
 @pytest.fixture
-def client(tmp_path, monkeypatch, profiles):
+def client(tmp_path, monkeypatch, profiles, migrated_database):
+    database_url = os.environ.get("TEST_DATABASE_URL")  # An empty PostgreSQL database that the tests may clear.
+    if database_url:
+        clear_postgres(database_url)
+    else:
+        shutil.copy(migrated_database, tmp_path / "test.db")
+        database_url = f"sqlite:///{tmp_path / 'test.db'}"
     monkeypatch.setattr(security, "signing_key", lambda token, url: KEY.public_key())
     monkeypatch.setattr(security, "load_profile", lambda user_id, token, settings: profiles.get(str(user_id)))
-    settings = Settings(supabase_url=URL, supabase_key="test", database_url=f"sqlite:///{tmp_path / 'test.db'}",
+    settings = Settings(supabase_url=URL, supabase_key="test", database_url=database_url, upload_dir=tmp_path / "uploads",
                         max_upload_mb=1, max_pdf_pages=5, gemini_api_key="", dev_preview=False)
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -146,6 +173,66 @@ def test_analysis_counts_papers_even_with_equal_names(client):
 
 
 def test_missing_settings_are_reported(tmp_path):
-    settings = Settings(supabase_url="", supabase_key="", database_url=f"sqlite:///{tmp_path / 'x.db'}")
+    settings = Settings(supabase_url="", supabase_key="", gemini_api_key="", database_url=f"sqlite:///{tmp_path / 'x.db'}")
     with TestClient(create_app(settings)) as client:
         assert client.get("/api/v1/me", headers=auth()).status_code == 503
+
+
+class FakeSupabase:
+    """Answers like Supabase. `old` means a table without the study details."""
+
+    def __init__(self, old=False):
+        self.old, self.status, self.broken, self.asked = old, 200, 0, []
+        self.profile = {"role": "Student", "is_active": True, "full_name": "Asha"}
+
+    def get(self, url, params, headers):
+        self.asked.append(params["select"])
+        if self.broken:
+            self.broken -= 1
+            raise security.httpx.ReadTimeout("slow")
+        missing = self.old and "institution" in params["select"]
+        status = 400 if missing else self.status
+        return security.httpx.Response(status, json=[self.profile] if status == 200 else {}, request=security.httpx.Request("GET", url))
+
+
+@pytest.fixture
+def supabase():
+    fake, reader = FakeSupabase(), security.ProfileReader()
+    reader._client = fake
+    settings, user = Settings(supabase_url=URL, supabase_key="k", gemini_api_key=""), uuid4()
+    fake.reader, fake.user = reader, user
+    fake.read = lambda who=user: reader.read(who, "token", settings)
+    return fake
+
+
+def test_an_older_profiles_table_still_allows_sign_in(supabase):
+    supabase.old = True
+    assert supabase.read()["full_name"] == "Asha" and supabase.read(uuid4())["role"] == "Student"
+    assert [("institution" in c) for c in supabase.asked] == [True, False, False]  # The missing columns are asked for once.
+
+
+def test_requests_of_one_page_share_a_profile_check(supabase, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        assert all(p["role"] == "Student" for p in pool.map(lambda _: supabase.read(), range(16)))
+    assert len(supabase.asked) == 1
+    supabase.read(uuid4())
+    assert len(supabase.asked) == 2  # Another person is always checked separately.
+    now = time.monotonic()
+    monkeypatch.setattr(security.time, "monotonic", lambda: now + security.KEEP + 1)
+    supabase.profile = {**supabase.profile, "is_active": False}
+    assert supabase.read()["is_active"] is False  # A suspension is noticed after the short wait, and is not reused.
+    supabase.read()
+    assert len(supabase.asked) == 4
+
+
+def test_a_slow_answer_is_tried_again_and_failures_let_nobody_in(supabase):
+    supabase.broken = 1
+    assert supabase.read()["role"] == "Student"
+    supabase.reader.forget(supabase.user)
+    supabase.broken = 2
+    with pytest.raises(security.ApiError):
+        supabase.read()
+    for supabase.status in (401, 500):
+        with pytest.raises(security.ApiError):
+            supabase.read()

@@ -1,10 +1,13 @@
-import { Bell, ChevronRight, FileText, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Repeat, Search } from "lucide-react";
+import { ChevronRight, FileText, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { BRAND } from "../brand";
 import { Logo } from "../components/Logo";
-import { Avatar, Badge, Button, Dropdown, LoadingBlock, Modal, SearchBar, ThemeToggle, Tooltip } from "../components/ui";
-import { itemUrl, ROLES } from "./nav";
+import { Avatar, Button, Dropdown, LoadingBlock, Modal, SearchBar, ThemeToggle, Tooltip } from "../components/ui";
+import { isPreview, useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
+import { itemUrl, pagesOf, ROLES } from "./nav";
+import { StreakChip } from "./Rewards";
 import { useWorkspace, WorkspaceProvider } from "./WorkspaceContext";
 
 function SidebarNav({ role, collapsed, onNavigate }) {
@@ -24,10 +27,9 @@ function SidebarNav({ role, collapsed, onNavigate }) {
             >
               <item.icon aria-hidden className="size-5 shrink-0" />
               {!collapsed && <span className="flex-1">{item.label}</span>}
-              {!collapsed && !item.page && <span className="text-xs">Planned</span>}
             </NavLink>
           );
-          return <li key={item.label}>{collapsed ? <Tooltip text={item.page ? item.label : `${item.label} (planned)`}>{link}</Tooltip> : link}</li>;
+          return <li key={item.label}>{collapsed ? <Tooltip text={item.label}>{link}</Tooltip> : link}</li>;
         })}
       </ul>
     </nav>
@@ -62,8 +64,8 @@ function GlobalSearch({ role }) {
       <Modal open={open} onClose={close} title="Search">
         <SearchBar label="Search pages and document names" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
         <ul className="mt-3">
-          {pages.map((i) => <li key={i.label}><Link to={itemUrl(role, i)} onClick={close} className={row}><i.icon aria-hidden className="size-4 text-muted" />{i.label}{!i.page && <Badge className="ml-auto">Planned</Badge>}</Link></li>)}
-          {files.map((d) => <li key={d.id}><Link to={role === "student" ? "/student/knowledge" : "/faculty/library"} onClick={close} className={row}><FileText aria-hidden className="size-4 shrink-0 text-muted" /><span className="wrap-anywhere">{d.filename}</span></Link></li>)}
+          {pages.map((i) => <li key={i.label}><Link to={itemUrl(role, i)} onClick={close} className={row}><i.icon aria-hidden className="size-4 text-muted" />{i.label}</Link></li>)}
+          {files.map((d) => <li key={d.id}><Link to={role === "student" ? `/student/knowledge-library?document=${d.id}` : "/faculty/library"} onClick={close} className={row}><FileText aria-hidden className="size-4 shrink-0 text-muted" /><span className="wrap-anywhere">{d.filename}</span></Link></li>)}
         </ul>
         {!pages.length && !files.length && <p className="px-3 py-6 text-center text-sm text-muted">Nothing matches “{query}”.</p>}
       </Modal>
@@ -72,15 +74,27 @@ function GlobalSearch({ role }) {
 }
 
 function ProfileMenu({ role }) {
-  const other = role === "student" ? "faculty" : "student";
-  const row = "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm hover:bg-sunken";
+  const { user, signOut } = useAuth();
+  const toast = useToast();
+  const preview = isPreview(user);
+  const name = preview ? "Preview User" : user.full_name || user.email;
+  const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm hover:bg-sunken";
   return (
-    <Dropdown label="Profile menu" trigger={<Avatar name="Preview User" />}>
+    <Dropdown label="Profile menu" trigger={<Avatar name={name} />}>
       {(close) => (
         <>
-          <div className="border-b border-line px-3 pt-2 pb-3"><p className="text-sm font-semibold">Preview user</p><p className="text-sm text-muted">{ROLES[role].label} view, not signed in</p></div>
-          <Link to={`/${other}`} onClick={close} className={`mt-1 ${row}`}><Repeat aria-hidden className="size-4 text-muted" />Switch to {ROLES[other].label.toLowerCase()} view</Link>
-          <Link to="/" className={row}><LogOut aria-hidden className="size-4 text-muted" />Leave the preview</Link>
+          <div className="border-b border-line px-3 pt-2 pb-3"><p className="text-sm font-semibold wrap-anywhere">{name}</p><p className="text-sm text-muted wrap-anywhere">{preview ? `${ROLES[role].label} view, not signed in` : user.email}</p></div>
+          {preview ? (
+            <>
+              <Link to="/sign-in" className={`mt-1 ${row}`}><LogIn aria-hidden className="size-4 text-muted" />Sign in</Link>
+              <Link to="/" className={row}><LogOut aria-hidden className="size-4 text-muted" />Leave the preview</Link>
+            </>
+          ) : (
+            <>
+              <Link to={`/${role}/settings`} onClick={close} className={`mt-1 ${row}`}><Settings aria-hidden className="size-4 text-muted" />Settings</Link>
+              <button type="button" onClick={() => signOut().catch((error) => toast(error.message, "error"))} className={row}><LogOut aria-hidden className="size-4 text-muted" />Sign out</button>
+            </>
+          )}
         </>
       )}
     </Dropdown>
@@ -92,7 +106,11 @@ function Shell({ role }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const current = ROLES[role].items.find((i) => itemUrl(role, i) === pathname.replace(/\/$/, ""));
+  const preview = isPreview(useAuth().user);
+  const current = pagesOf(role).find((i) => itemUrl(role, i) === pathname.replace(/\/$/, ""));
+  // Work on the last page may have earned points.
+  const { reload } = useWorkspace().rewards;
+  useEffect(() => { reload(); }, [pathname, reload]);
   const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   return (
@@ -121,13 +139,11 @@ function Shell({ role }) {
             </ol>
           </nav>
           <GlobalSearch role={role} />
-          <Dropdown label="Notifications" trigger={<Bell aria-hidden className="size-5" />} className="w-72">
-            <div className="p-3"><p className="text-sm font-semibold">Notifications</p><p className="mt-1 text-sm leading-6 text-muted">Nothing here yet. Notifications will arrive together with classrooms and deadlines.</p></div>
-          </Dropdown>
+          {role === "student" && <StreakChip />}
           <ThemeToggle />
           <ProfileMenu role={role} />
         </header>
-        <aside aria-label="Preview notice" className="border-b border-line bg-warning-soft px-4 py-2 text-center text-sm text-warning">Development preview: no sign-in, and both roles share the same local documents.</aside>
+        {preview && <aside aria-label="Preview notice" className="border-b border-line bg-warning-soft px-4 py-2 text-center text-sm text-warning">Development preview: no sign-in, and your work is saved only on this computer.</aside>}
         <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 outline-none sm:px-6">
           <Suspense fallback={<LoadingBlock label="Loading page" />}><Outlet context={role} /></Suspense>
         </main>
@@ -137,5 +153,5 @@ function Shell({ role }) {
 }
 
 export default function WorkspaceLayout({ role }) {
-  return <WorkspaceProvider><Shell role={role} /></WorkspaceProvider>;
+  return <WorkspaceProvider role={role}><Shell role={role} /></WorkspaceProvider>;
 }

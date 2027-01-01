@@ -1,4 +1,6 @@
 -- ExamPrep AI: documents saved through the FastAPI backend.
+-- Replaced by "python -m alembic upgrade head", which creates all tables. See README.md.
+-- A database made with this script is upgraded by that command and keeps its data.
 -- Needed only when DATABASE_URL points to Supabase. Run it after schema.sql, in
 -- the SQL Editor. It is safe to run again. Keep in step with
 -- backend/app/models/document.py.

@@ -1,4 +1,4 @@
-"""Regression tests for bugs B1 to B8 in docs/CODEBASE_ANALYSIS.md."""
+"""Regression tests for bugs found in the first code review (B1 to B9)."""
 
 from types import SimpleNamespace
 

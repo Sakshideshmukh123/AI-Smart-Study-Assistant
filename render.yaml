@@ -1,0 +1,19 @@
+# Render Blueprint. See DEPLOY.md. Values marked "sync: false" are typed in Render and never saved here.
+services:
+  - type: web
+    name: examprep-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: AI_REQUEST_LIMIT
+        value: "20"

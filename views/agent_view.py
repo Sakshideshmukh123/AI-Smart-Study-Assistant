@@ -13,6 +13,7 @@ from views.navbar import navigate_to
 DEMO_GOALS = [
     ("Find repeats & build a 7-day plan", "Check my uploaded files, find the most repeated PYQ questions, and build a 7-day study plan."),
     ("Summarize K-Means from my notes", "Search my uploaded syllabus and notes for K-Means and summarize what I need to study."),
+    ("Quiz me on my weak spots", "Rank my syllabus topics by past papers, then make a 5-question practice quiz on the most important one."),
     ("Write a 10-mark answer PDF", "Find my highest-frequency PYQ question, write a 10-mark model answer, and save it as a PDF."),
 ]
 
@@ -65,7 +66,7 @@ def render_agent_view():
         st.markdown("<div style='height: 0.8rem;'></div>", unsafe_allow_html=True)
 
     st.markdown("**Quick examples (click to fill):**")
-    g_cols = st.columns(3)
+    g_cols = st.columns(len(DEMO_GOALS))
     for i, (col, (label, prompt_text)) in enumerate(zip(g_cols, DEMO_GOALS)):
         with col:
             if st.button(label, key=f"demo_goal_{i}", use_container_width=True):
@@ -80,18 +81,37 @@ def render_agent_view():
 
     run_btn = st.button("Start AI Agent", type="primary", use_container_width=True)
 
+    conversation = st.session_state.setdefault("agent_conversation", [])
+
     if run_btn:
         if not goal.strip():
             st.warning("Please type a goal or click one of the quick examples above.")
             return
-        with st.spinner("Working on your goal step by step..."):
+        with st.status("Working on your goal step by step...", expanded=True) as progress:
+            def show_step(step):
+                progress.write(f"{TOOL_LABELS.get(step['tool'], step['tool'])}: {summarize_result(step['tool'], step['result'])}")
+
             result = run_exam_agent(
                 goal=goal.strip(),
                 api_key=st.session_state.api_key,
                 documents=st.session_state.documents,
+                previous=conversation,
+                on_step=show_step,
             )
+            failed = bool(result.get("error"))
+            progress.update(label="Stopped by an error" if failed else "Finished", state="error" if failed else "complete", expanded=False)
+        if result["mode"] == "gemini" and not failed:
+            conversation.append({"goal": goal.strip(), "answer": result["final_text"]})
         st.session_state.agent_last_run = result
         _apply_agent_updates(result.get("state_updates", {}))
+
+    if conversation:
+        c_note, c_new = st.columns([4, 1.5], vertical_alignment="center")
+        c_note.caption(f"The agent remembers this conversation ({len(conversation)} request(s)), so you can ask follow-ups.")
+        if c_new.button("New conversation", use_container_width=True):
+            st.session_state.agent_conversation = []
+            st.session_state.agent_last_run = None
+            st.rerun()
 
     last_run = st.session_state.get("agent_last_run")
     if not last_run:
@@ -109,7 +129,7 @@ def render_agent_view():
             "<b>Connect AI</b> in the header to enable full LLM reasoning and custom essay answers.</div>",
             unsafe_allow_html=True,
         )
-    else:
+    elif not last_run.get("error"):
         st.markdown(
             "<div class='notice-success'><b>Mode: Live Gemini AI Agent</b> — "
             "Gemini autonomously planned and invoked the tools below.</div>",
@@ -154,8 +174,20 @@ def render_agent_view():
         with st.container(border=True):
             st.markdown(last_run["final_text"])
 
-    # ── Generated Downloads ──
     updates = last_run.get("state_updates", {})
+
+    # ── Practice Quiz ──
+    if updates.get("practice_quiz"):
+        st.markdown("#### **Practice Quiz**")
+        for number, q in enumerate(updates["practice_quiz"], 1):
+            with st.container(border=True):
+                st.markdown(f"**{number}.**")
+                st.text(q["question"])
+                st.text("\n".join(f"{letter}. {option}" for letter, option in zip("ABCD", q["options"])))
+                with st.expander("Show answer"):
+                    st.text(f"{'ABCD'[q['answer']]}. {q['options'][q['answer']]}\n{q['explanation']}\n{q['document']}, page {q['page']}")
+
+    # ── Generated Downloads ──
     ans = updates.get("generated_answer")
     plan = updates.get("study_plan")
 

@@ -13,8 +13,10 @@ except ImportError:
 
 
 # Tried in order until one of them answers.
-TEXT_MODELS = ["gemini-2.5-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]
-AGENT_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+# The first one answers in a few seconds. gemini-2.5-flash is closed to new Google accounts.
+TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]
+AGENT_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+TIMEOUT = 45_000  # milliseconds for one model, so that a slow one is given up
 
 
 class GeminiError(RuntimeError):
@@ -29,7 +31,7 @@ class GeminiService:
         self._client = None
         if self.api_key and GEMINI_AVAILABLE:
             try:
-                self._client = genai.Client(api_key=self.api_key)
+                self._client = genai.Client(api_key=self.api_key, http_options={"timeout": TIMEOUT, "retry_options": {"attempts": 1}})
             except Exception:
                 self._client = None
 

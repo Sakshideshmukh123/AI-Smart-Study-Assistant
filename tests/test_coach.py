@@ -10,7 +10,7 @@ from services.mastery import topic_results
 from services.quiz_builder import BLANK, build_quiz, write_quiz
 from services.evidence_map import build_evidence_map
 from services.smart_plan import build_days, rank_gaps, review_shares, share_sessions
-from tests.test_api import ALICE, BOB, auth, client, profiles  # noqa: F401 (fixtures)
+from tests.test_api import ALICE, BOB, auth, client, migrated_database, profiles  # noqa: F401 (fixtures)
 from tests.test_api_study import library  # noqa: F401
 
 

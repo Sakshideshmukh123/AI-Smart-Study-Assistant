@@ -180,7 +180,7 @@ def render_navbar() -> str:
                     st.rerun()
 
                 if has_key:
-                    st.success("API key is active and ready.")
+                    st.success("API key saved. It is checked when you first use an AI feature.")
                 else:
                     st.info("Get a free key at [Google AI Studio](https://aistudio.google.com/apikey).")
 

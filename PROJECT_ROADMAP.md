@@ -10,8 +10,8 @@ Each phase leaves a working product and ends with passing tests. Phases have no 
 | 1 | Reliable core and API | Done |
 | 2 | Knowledge base (RAG) | Next |
 | 3 | First multi-agent workflow | Mostly done early: the Exam Coach |
-| 4 | React interface | First part done early: landing page and workspace preview |
-| 5 | Personalised learning | Started early: quizzes, levels and adaptive plans |
+| 4 | React interface | Done for students: sign-in, dashboard and learning workspace |
+| 5 | Personalised learning | Mostly done: analytics, goals and rule-based recommendations. Agents remain |
 | 6 | Faculty, institutions and deployment | Planned |
 
 ## Migration approach
@@ -64,14 +64,15 @@ LangGraph with Supervisor, Knowledge Intelligence, AI Tutor and Assessment agent
 **Done when:** one request can pass through several agents, and failures and limits are tested.
 
 ## Phase 4: React interface
-**Done early, on request:** landing page, student and faculty workspaces, themes, and pages for every feature the API already has.
 
-**Left to do:** sign-in with Supabase, live agent activity, and the tutor and quiz pages after Phase 3 adds their agents.
+**Done:** landing page, sign-in, a workspace for each role, and the student dashboard with library, subjects, AI workspace, notes, goals, planner, focus timer, assessments, analytics, bookmarks and timeline. Originals of uploaded files are kept, and database changes use migrations.
 
-The workspaces are a development preview until sign-in is connected. They must not be opened to the public before then.
+**Left to do:** the tutor chat page, a check with a real Supabase account, PostgreSQL server and Gemini key, and the faculty pages in Phase 6.
 
 ## Phase 5: personalised learning
-Saved quiz results, the Evaluation, Skill Gap, Learning Planner and Adaptive Revision agents, and charts based on real results.
+**Done:** saved results, goals, study time, charts based on real results, and recommendations from fixed rules.
+
+**Left to do:** the Evaluation, Skill Gap, Learning Planner and Adaptive Revision agents. ARCHITECTURE.md lists where they connect.
 
 ## Phase 6: faculty, institutions and deployment
 Institutions, courses and enrolments, the remaining agents, Docker, automated checks and monitoring. Enterprise training can follow as an extension.

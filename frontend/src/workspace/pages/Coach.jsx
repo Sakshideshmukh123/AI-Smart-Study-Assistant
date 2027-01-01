@@ -2,7 +2,7 @@ import { Check, CircleAlert, LoaderCircle, Minus, Play, Rewind, TriangleAlert, U
 import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader } from "../../components/ui";
 import Markdown from "../../components/Markdown";
-import { TEAM } from "../../landing/content";
+import { TEAM } from "../agents";
 import { api } from "../../lib/api";
 import QuizRunner from "../QuizRunner";
 
@@ -139,9 +139,9 @@ export default function Coach() {
       <p role="status" className="sr-only">{running ? "The agents are working" : result ? "The agents have finished" : ""}</p>
       {result && (
         <div className="mt-6 grid grid-cols-1 gap-6">
-          {result.plan.length ? <Plan result={result} /> : <Card><EmptyState icon={Users} title="There is nothing to plan yet" action={<Button to="/student/knowledge">Add documents</Button>}>Add a syllabus first. Past papers and notes make the plan better.</EmptyState></Card>}
+          {result.plan.length ? <Plan result={result} /> : <Card><EmptyState icon={Users} title="There is nothing to plan yet" action={<Button to="/student/knowledge-library">Add documents</Button>}>Add a syllabus first. Past papers and notes make the plan better.</EmptyState></Card>}
           {result.lesson && <Card><div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg">Lesson: {result.lesson.title}</h2><Badge tone="accent">Written by Gemini</Badge></div><Markdown>{result.lesson.text}</Markdown></Card>}
-          {result.quiz && <Card><h2 className="mb-5 text-lg">Practice quiz</h2><QuizRunner key={result.quiz.id} quiz={result.quiz} /></Card>}
+          {result.quiz && <Card><h2 className="mb-5 text-lg">Practice quiz</h2><QuizRunner key={result.quiz.id} quizId={result.quiz.id} /></Card>}
         </div>
       )}
     </>

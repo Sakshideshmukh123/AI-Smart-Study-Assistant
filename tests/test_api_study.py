@@ -10,7 +10,7 @@ from backend.app.core.config import Settings
 from backend.app.main import create_app
 from services.gemini_service import GeminiError, GeminiService
 from tests.conftest import ROOT, SAMPLES
-from tests.test_api import ALICE, BOB, URL, auth, client, profiles  # noqa: F401 (fixtures)
+from tests.test_api import ALICE, BOB, URL, auth, client, migrated_database, profiles  # noqa: F401 (fixtures)
 
 CATEGORIES = {"Syllabus": "syllabus", "PYQ Papers": "pyq", "Faculty Notes": "notes"}
 
@@ -105,7 +105,7 @@ def test_study_tools_need_sign_in(client, path):  # noqa: F811
 
 
 def preview_app(tmp_path, **changes):
-    return create_app(Settings(**{"supabase_url": URL, "supabase_key": "k", "dev_preview": True,
+    return create_app(Settings(**{"supabase_url": URL, "supabase_key": "k", "gemini_api_key": "", "dev_preview": True,
                                   "database_url": f"sqlite:///{tmp_path / 'p.db'}", **changes}))
 
 

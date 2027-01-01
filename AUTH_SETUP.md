@@ -50,7 +50,7 @@ After this, administrators can promote other people from the **Admin** page.
 
 1. In Google Cloud, create a **Web application** OAuth client. Its authorized redirect URI is `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`.
 2. In Supabase → Authentication → **Sign In / Providers** → **Google**, turn it on and paste the Client ID and Client Secret. The secret belongs only there, not in this project.
-3. In **URL Configuration**, add `http://localhost:8501/**` to the Redirect URLs.
+3. In **URL Configuration**, add `http://localhost:8501/**` for the Streamlit app and `http://localhost:5173/**` for the React website to the Redirect URLs. Email confirmation and password reset links need them too.
 4. While the Google app is in testing, add each tester under Google Auth Platform → **Audience** → **Test users**.
 
 Open the app at `http://localhost:8501`, not `127.0.0.1` or another port. When you deploy, add `APP_URL = "https://your-app-address"` to the Streamlit secrets and add that address, followed by `/**`, to the Redirect URLs.
