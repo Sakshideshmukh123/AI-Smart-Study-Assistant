@@ -5,7 +5,7 @@ import pytest
 from services.evidence_map import build_evidence_map, read_topics
 from services.pyq_engine import run_pyq_analysis
 from tests.evaluate_matching import evaluate
-from tests.test_api import BOB, auth, client, profiles  # noqa: F401 (fixtures)
+from tests.test_api import BOB, auth, client, migrated_database, profiles  # noqa: F401 (fixtures)
 from tests.test_api_study import library  # noqa: F401
 
 
@@ -89,3 +89,13 @@ def test_api_map_is_private(library):  # noqa: F811
     assert library.get("/api/v1/analysis/evidence-map").status_code == 401
     other = library.get("/api/v1/analysis/evidence-map", headers=auth(BOB)).json()
     assert other["topics"] == [] and other["total_papers"] == 0
+
+
+def test_a_short_saved_topic_is_found_when_another_topic_shares_its_word():
+    from services.evidence_map import build_evidence_map, saved_topic
+
+    saved = [saved_topic(title, "Unit 3: Memory", title.lower()) for title in ("Page replacement algorithms", "Paging", "Segmentation")]
+    paper = "Q1. Explain paging with a diagram.\nQ2. Compare page replacement algorithms with examples.\nQ3. Describe the French Revolution.\n"
+    found = build_evidence_map({}, {"p": {"text": paper}}, {}, saved=saved)
+    counts = {t["title"]: len(t["questions"]) for t in found["topics"]}
+    assert counts == {"Paging": 1, "Page replacement algorithms": 1, "Segmentation": 0} and len(found["unmatched_questions"]) == 1

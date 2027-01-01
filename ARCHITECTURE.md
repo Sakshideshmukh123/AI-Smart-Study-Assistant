@@ -17,24 +17,68 @@ flowchart LR
     R[React website] --> F[FastAPI backend]
     F --> L
     F -. checks the token and role .-> A
-    F --> D[(SQLite or PostgreSQL: documents)]
+    F --> D[(SQLite or PostgreSQL: all study records)]
+    F --> O[(Disk: original files)]
+    R -. signs in .-> A
 ```
 
-The Streamlit pages call Python functions directly and keep study data only for the session. The API uses the same functions and saves documents, but Streamlit is not connected to it yet. The React website uses only the API. It has no sign-in yet, so it works with the API's `DEV_PREVIEW` setting, which accepts requests without a token from the same computer and refuses any database except SQLite.
+The Streamlit pages call Python functions directly and keep study data only for the session. The API uses the same functions and saves documents, but Streamlit is not connected to it yet. The React website uses only the API. People sign in with Supabase in the browser, and the API checks the token on every request. For local work, the API's `DEV_PREVIEW` setting accepts requests without a token from the same computer and refuses any database except SQLite.
 
-| API route | Purpose |
+All routes start with `/api/v1`. The full list with every field is at `/docs` on the running API.
+
+| Routes | Purpose |
 | --- | --- |
-| `GET /api/v1/health` | Health check, no sign-in |
-| `GET /api/v1/status` | Whether Gemini and the preview are on, no sign-in |
-| `GET /api/v1/me` | The signed-in user and role |
-| `GET`, `POST /api/v1/documents` | List or upload the user's own PDFs |
-| `GET`, `DELETE /api/v1/documents/{id}` | Read or delete one |
-| `GET /api/v1/analysis/questions` | Repeated questions across the user's papers |
-| `GET /api/v1/analysis/evidence-map` | Syllabus topics with the questions and notes that prove each link |
-| `POST /api/v1/answers` | Exam answer written by Gemini |
-| `POST /api/v1/agent/runs` | Run the Study Agent and return its steps and sources |
-| `POST /api/v1/study-plans` | Study plan written by Gemini |
-| `POST /api/v1/blueprints` | Question paper draft, by template or Gemini |
+| `/health`, `/status`, `/auth/config` | Checks and public sign-in settings. No sign-in needed |
+| `/me` | The signed-in user and role |
+| `/documents`, `/documents/upload`, `/documents/{id}`, `/{id}/file`, `/{id}/process` | Library, original files and reading status |
+| `/analysis/questions`, `/analysis/evidence-map` | Repeated questions, and proof for each syllabus topic |
+| `/answers`, `/study-plans`, `/blueprints`, `/agent/runs`, `/coach/runs` | Model answers, plans, papers and agents |
+| `/student/dashboard`, `/student/analytics`, `/student/activities`, `/student/preferences` | Figures, timeline and time zone |
+| `/subjects`, `/subjects/{id}/topics`, `/topics/{id}` | Subjects and topics. `POST /subjects` can add up to 80 topics at once. Without a syllabus file, a subject's topics act as its syllabus |
+| `/study/generate` | The AI Study Workspace |
+| `/notes`, `/notes/{id}/export` | Notes |
+| `/goals`, `/study-tasks`, `/study-sessions` | Goals, planner and focus timer |
+| `/quizzes`, `/assessments`, `/assessments/{id}/attempts`, `/attempts`, `/attempts/{id}/submit`, `/attempts/{id}/results` | Quizzes, attempts and results |
+| `/recommendations`, `/bookmarks` | Suggestions and saved items |
+| `/placement`, `/placement/resume`, `/placement/rounds/{id}` | Placement analysis, the resume text, tests and AI rounds (`services/interviewer.py`, `services/placement_bank.py`) |
+| `/videos/{id}/watched`, `/student/rewards` | Lectures watched, streak, points and badges |
+
+Routes from `/student/dashboard` down to `/study-sessions`, and `/assessments`, `/attempts`, `/recommendations` and `/bookmarks`, are for students only.
+
+### Student data
+
+```mermaid
+erDiagram
+    subjects ||--o{ topics : has
+    subjects |o--o{ documents : groups
+    subjects |o--o{ notes : groups
+    subjects |o--o{ learning_goals : groups
+    subjects |o--o{ study_tasks : groups
+    subjects |o--o{ study_sessions : groups
+    subjects |o--o{ quizzes : groups
+    quizzes ||--o{ assessment_attempts : "taken as"
+    assessment_attempts ||--o{ question_responses : contains
+```
+
+`student_preferences`, `recommendations`, `bookmarks` and `activity_logs` belong to a user. Every table has an owner, and every query filters by it. Deleting a subject keeps its documents, notes, goals, tasks and results.
+
+Rules behind the figures:
+
+- A quiz is an assessment. Its questions and correct answers are stored with it, and the API sends the answers only after an attempt is submitted.
+- Retries are saved but do not change averages or levels, because the student has already seen the answers.
+- A percentage for a topic or subject needs at least 3 answers. Before that, the page says there are too few.
+- The server measures study time. Pauses do not count, and a forgotten timer stops at the planned time.
+- Days and streaks follow the student's time zone.
+
+### Where future agents connect
+
+| Place | How |
+| --- | --- |
+| `backend/app/services/recommendations.py` | Write a class with `name` and `suggest`, and add it to `SOURCES`. Saving, repeats and status already work |
+| `backend/app/services/assistant.py` | One entry point for the AI workspace. A LangGraph graph can replace its body without changing the route |
+| `services/study_assistant.py` | `find_passages` is the search step. Replace it with embeddings |
+| `study_tasks.source` | Marks who planned a task, so a planning agent's tasks can be told apart |
+| `activity_logs` | A record of what the student did, for agents to read |
 
 ### React website
 
@@ -46,6 +90,10 @@ The Streamlit pages call Python functions directly and keep study data only for 
 | `landing/` | Public pages. `content.js` holds the text and the status of every feature |
 | `workspace/nav.js` | Sidebar items for each role. An item without a `page` opens a Planned page |
 | `workspace/pages/` | Working pages |
+| `workspace/Gate.jsx` | Opens a workspace only for the right role |
+| `workspace/charts.jsx` | All charts |
+| `context/AuthContext.jsx` | Sign-in with Supabase |
+| `lib/dates.js` | Dates in the student's time zone |
 | `lib/api.js` | The only file that calls the API |
 
 To turn a planned feature into a real one, add its page, register it in `App.jsx`, set `page` in `nav.js`, and update its status in `content.js`.
@@ -92,6 +140,7 @@ ExamPrep-AI/
 │   │   ├── models/              Database tables (SQLAlchemy)
 │   │   ├── schemas/             Request and response shapes (Pydantic)
 │   │   ├── repositories/        Database queries
+│   │   ├── services/            Student features
 │   │   ├── llm/                 Gemini provider
 │   │   ├── rag/                 Splitting, embeddings, search
 │   │   └── agents/
@@ -100,7 +149,7 @@ ExamPrep-AI/
 │   │       ├── workflows/       LangGraph graphs
 │   │       ├── tools/           Tools agents may call
 │   │       └── <agent>/         One folder per agent
-│   └── tests/
+│   └── migrations/              Database changes (Alembic)
 ├── frontend/src/
 │   ├── components/  landing/  workspace/  context/  lib/
 ├── supabase/                    Database scripts

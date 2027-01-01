@@ -1,11 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import App from "../App";
-import { itemUrl, ROLES } from "../workspace/nav";
+import { itemUrl, pagesOf, ROLES } from "../workspace/nav";
+import { asked, mockApi, open, sent } from "./mockApi";
 
-const DOC = { id: "1", category: "notes", filename: "notes.pdf", pages: 2, created_at: "2027-01-01T00:00:00Z" };
 const MAP = {
   total_syllabi: 1, total_papers: 2, total_notes: 1,
   topics: [
@@ -17,41 +15,42 @@ const MAP = {
 let replies;
 
 beforeEach(() => {
-  replies = {
-    "GET /status": { ai_configured: false, dev_preview: true },
-    "GET /documents": [DOC],
+  replies = mockApi({
     "GET /analysis/questions": { total_papers: 2, questions: [{ question: "Define entropy.", paper_count: 2, papers: [{ id: "a", filename: "a.pdf" }], wordings: [{ question: "Define entropy.", paper: { id: "a", filename: "a.pdf" } }, { question: "What is entropy?", paper: { id: "b", filename: "b.pdf" } }] }] },
     "GET /analysis/evidence-map": MAP,
     "GET /analysis/evidence-map?use_quizzes=false": MAP,
-    "GET /progress": { quizzes: [{ id: "q", submitted_at: "2027-01-01T00:00:00Z", correct: 1, total: 4 }], topics: [{ title: "Clustering", correct: 1, answered: 4, level: "weak" }] },
-  };
-  vi.stubGlobal("fetch", vi.fn(async (url, { method = "GET" } = {}) => {
-    const reply = replies[`${method} ${url.replace("/api/v1", "")}`];
-    if (reply === undefined) throw new Error(`Unexpected request: ${method} ${url}`);
-    return new Response(typeof reply === "string" ? reply : JSON.stringify(reply), { status: reply.error ? 502 : 200 });
-  }));
+  });
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const open = (path) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
-
 test("the landing page has every section and uses one product name", () => {
   const { container } = open("/");
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("One Intelligent Platform. Limitless Learning Possibilities.");
-  for (const id of ["evidence-map", "features", "students", "faculty", "how-it-works", "agents", "global", "about", "faq"]) expect(container.querySelector(`#${id}`)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Exam preparation for engineering students");
+  for (const id of ["features", "subjects", "how-it-works", "faq"]) expect(container.querySelector(`#${id}`)).toBeInTheDocument();
   expect(container).toHaveTextContent("ExamPrep AI");
   expect(container).not.toHaveTextContent("SkillMentor");
 });
 
-const pages = Object.entries(ROLES).flatMap(([role, { items }]) => items.map((item) => [itemUrl(role, item), item]));
-test.each(pages)("%s opens and says whether it is built", async (url, item) => {
+const pages = Object.keys(ROLES).flatMap((role) => pagesOf(role).map((item) => [itemUrl(role, item)]));
+test.each(pages)("%s opens", async (url) => {
   open(url);
-  const heading = await screen.findByRole("heading", { level: 1 });
-  const main = within(heading.closest("main"));
-  if (item.page) expect(main.queryByText("What it will do")).not.toBeInTheDocument();
-  else {
-    expect(heading).toHaveTextContent(item.label);
-    expect(main.getByText("Planned")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1 })).not.toHaveTextContent("Page not found");
+});
+
+test("the student menu has only the main features", async () => {
+  open("/student");
+  const menu = within(await screen.findByRole("navigation", { name: "Workspace" }));
+  expect(menu.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Subjects", "Video Lectures", "Study Material", "Ask AI", "Notes", "Quizzes", "Past Papers", "Placement Prep", "Progress", "Settings"]);
+});
+
+test("no page in the menu links to a feature that is switched off", async () => {
+  const off = ROLES.student.hidden.filter((i) => !["assessment-history", "rewards"].includes(i.path)).map((i) => itemUrl("student", i));
+  for (const item of ROLES.student.items) {
+    const { container, unmount } = open(itemUrl("student", item));
+    await screen.findByRole("heading", { level: 1 });
+    const links = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href").split("?")[0]);
+    expect(links.filter((href) => off.includes(href))).toEqual([]);
+    unmount();
   }
 });
 
@@ -69,7 +68,7 @@ test("the theme can be switched", async () => {
 });
 
 async function askAgent(goal) {
-  open("/student/knowledge");
+  open("/student/agent");
   await userEvent.type(await screen.findByLabelText("Your goal"), goal);
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 }
@@ -143,6 +142,14 @@ test("the evidence map shows proof for each topic and can be filtered", async ()
   expect(screen.getByText("Metrics")).toBeInTheDocument();
 });
 
+test("past papers can be read for one subject", async () => {
+  open("/student/evidence");
+  await screen.findByText("Clustering");
+  await userEvent.selectOptions(screen.getByLabelText("Subject"), "s1");
+  await waitFor(() => expect(asked("/analysis/evidence-map").at(-1)).toContain("subject_id=s1"));
+  expect(await screen.findByRole("link", { name: "Practise this topic" })).toHaveAttribute("href", "/student/assessments?topic=c&subject=s1");
+});
+
 test("the evidence map asks for a syllabus first", async () => {
   replies["GET /analysis/evidence-map?use_quizzes=false"] = { ...MAP, total_syllabi: 0, topics: [] };
   open("/faculty/coverage");
@@ -155,19 +162,21 @@ test("reworded questions can be compared", async () => {
   expect(screen.getByText("What is entropy?")).toBeInTheDocument();
 });
 
-const QUIZ = { id: "q1", mode: "notes", questions: [{ topic_title: "Clustering", question: "K-Means is a _____ method.", options: ["Clustering", "Boosting", "Entropy", "Recall"] }] };
+const QUIZ = { id: "q1", title: "Clustering", mode: "notes", questions: [{ topic_title: "Clustering", question: "K-Means is a _____ method.", options: ["Clustering", "Boosting", "Entropy", "Recall"] }] };
 
 test("a quiz is marked by the API and shows the proof", async () => {
   replies["POST /quizzes"] = QUIZ;
-  replies["POST /quizzes/q1/answers"] = { id: "q1", correct: 0, total: 1, questions: [{ ...QUIZ.questions[0], chosen: 1, answer: 0, correct: false, explanation: "K-Means is a clustering method.", filename: "notes.pdf", page: 2 }] };
+  replies["POST /assessments/q1/attempts"] = { ...QUIZ, attempt_id: "a1", started_at: "2027-01-01T00:00:00Z" };
+  replies["POST /attempts/a1/submit"] = { id: "q1", attempt_id: "a1", title: "Clustering", correct: 0, incorrect: 1, unanswered: 0, total: 1, percent: 0, is_retry: false, duration_seconds: 75, submitted_at: "2027-01-01T00:01:15Z", questions: [{ ...QUIZ.questions[0], chosen: 1, answer: 0, correct: false, explanation: "K-Means is a clustering method.", filename: "notes.pdf", page: 2 }] };
   open("/student/assessments?topic=c");
   await userEvent.click(await screen.findByRole("button", { name: "Start quiz" }));
   await userEvent.click(await screen.findByRole("radio", { name: "Boosting" }));
   await userEvent.click(screen.getByRole("button", { name: "Check my answers" }));
   expect(await screen.findByText("You got 0 of 1 right")).toBeInTheDocument();
   expect(screen.getByText("notes.pdf, page 2")).toBeInTheDocument();
-  const sent = fetch.mock.calls.filter(([, o]) => o?.method === "POST").map(([, o]) => JSON.parse(o.body));
-  expect(sent).toEqual([{ topic: "c", count: 5, use_ai: false }, { answers: [1] }]);
+  expect(screen.getByText(/Time: 1 min 15 s/)).toBeInTheDocument();
+  expect(sent("POST", "/quizzes")).toEqual([{ topic: "c", count: 5, use_ai: false, subject_id: null, document_id: null }]);
+  expect(sent("POST", "/attempts/a1/submit")).toEqual([{ answers: [1] }]);
 });
 
 const lines = (...events) => events.map((e) => `${JSON.stringify(e)}\n`).join("");

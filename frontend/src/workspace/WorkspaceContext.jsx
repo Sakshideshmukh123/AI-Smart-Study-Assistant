@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useToast } from "../context/ToastContext";
 import { api } from "../lib/api";
+import { browserZone } from "../lib/dates";
 import { useLoad } from "../lib/useAsync";
 
 const WorkspaceContext = createContext(null);
@@ -15,11 +16,31 @@ export const CATEGORIES = [
 let nextId = 0;
 const newConversation = () => ({ id: ++nextId, title: "New conversation", messages: [] });
 
-/** Data shared by the workspace pages: API status, documents and this visit's conversations. */
-export function WorkspaceProvider({ children }) {
+/** The saved time zone. On the first visit, the one of this browser is saved. */
+async function loadZone() {
+  const saved = await api.preferences();
+  return saved.is_set ? saved : api.savePreferences({ timezone: browserZone() });
+}
+const nothing = async () => null;
+
+/** Data shared by the workspace pages: API status, documents, subjects, time zone and this visit's conversations. */
+export function WorkspaceProvider({ role, children }) {
   const toast = useToast();
   const status = useLoad(api.status);
   const documents = useLoad(api.listDocuments);
+  const subjects = useLoad(role === "student" ? api.subjects : nothing);
+  const preferences = useLoad(role === "student" ? loadZone : nothing);
+  const rewards = useLoad(role === "student" ? api.rewards : nothing);
+  const zone = preferences.data?.timezone ?? browserZone();
+
+  // Files are read in the background, so look again until every one is ready or has failed.
+  const busy = documents.data?.some((d) => ["uploaded", "processing"].includes(d.status));
+  const { reload: reloadDocuments } = documents;
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setInterval(reloadDocuments, 2000);
+    return () => clearInterval(timer);
+  }, [busy, reloadDocuments]);
   const [uploading, setUploading] = useState(false);
   const [conversations, setConversations] = useState(() => [newConversation()]);
   const [activeId, setActiveId] = useState(conversations[0].id);
@@ -70,7 +91,7 @@ export function WorkspaceProvider({ children }) {
 
   const active = conversations.find((c) => c.id === activeId);
   return (
-    <WorkspaceContext value={{ status, documents, upload, uploading, conversations, active, setActiveId, startConversation, send, setFeedback }}>
+    <WorkspaceContext value={{ status, documents, subjects, preferences, rewards, zone, upload, uploading, conversations, active, setActiveId, startConversation, send, setFeedback }}>
       {children}
     </WorkspaceContext>
   );

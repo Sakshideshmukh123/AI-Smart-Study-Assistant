@@ -5,12 +5,7 @@ import { itemUrl, ROLES } from "../nav";
 import { DocumentList } from "../shared";
 import { CATEGORIES, useWorkspace } from "../WorkspaceContext";
 
-const HINTS = {
-  coach: "Let the agent team build your plan", assessments: "Test yourself on your notes",
-  evidence: "See what to study next, and why", coverage: "Find topics your papers never test",
-  knowledge: "Add files and give an agent a goal",
-  library: "Add and organise course files", "question-papers": "Draft a balanced paper",
-};
+const HINTS = { coverage: "Find topics your papers never test", library: "Add and organise course files", "question-papers": "Draft a balanced paper" };
 
 export default function Dashboard() {
   const role = useOutletContext();
@@ -18,13 +13,12 @@ export default function Dashboard() {
   const count = (category) => documents.data?.filter((d) => d.category === category).length;
   const ready = documents.data && Math.round((CATEGORIES.filter((c) => count(c.value)).length / CATEGORIES.length) * 100);
   const tools = ROLES[role].items.filter((i) => HINTS[i.path]);
-  const columns = tools.length === 3 ? "md:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <>
-      <PageHeader title={role === "student" ? "Your study space" : "Your teaching space"} description="Everything here comes from your own documents. Your quiz scores change what it suggests next." />
+      <PageHeader title="Your teaching space" description="Everything here comes from your own documents." />
       {status.error && <div className="mb-6"><ErrorState error={status.error} onRetry={() => { status.reload(); documents.reload(); }} /></div>}
-      <div className={`grid gap-4 ${columns}`}>
+      <div className="grid gap-4 md:grid-cols-3">
         {tools.map((item) => (
           <Link key={item.path} to={itemUrl(role, item)} className="group flex items-start gap-4 rounded-xl border border-line bg-surface p-5 transition-colors hover:border-primary">
             <item.icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />

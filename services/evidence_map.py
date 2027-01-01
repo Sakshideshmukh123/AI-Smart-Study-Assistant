@@ -42,11 +42,21 @@ class Topic:
     notes: list[dict] = field(default_factory=list)
     notes_status: str = "missing"
     passages: list[dict] = field(default_factory=list)
+    saved_key: str = ""  # Set for topics a student saved, so that renaming one keeps its results.
 
     @property
     def key(self) -> str:
         """Identifies the topic in saved quiz results, so it must not depend on its position."""
-        return " ".join(re.findall(r"[a-z0-9]+", f"{self.unit} {self.title}".lower()))[:200]
+        return self.saved_key or make_key(f"{self.unit} {self.title}")
+
+
+def make_key(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))[:200]
+
+
+def saved_topic(title: str, unit: str, key: str) -> Topic:
+    """A topic from a student's subject. It is used like a line of a syllabus."""
+    return Topic(title=title, unit=unit[:120], name=re.split(r"[(,:]", title)[0].strip() or title, text=title, saved_key=key)
 
 
 def split_pages(text: str) -> list[tuple[int, str]]:
@@ -130,10 +140,11 @@ class _Matcher:
         terms = key_terms(without_number(question), self.acronyms)
         if not terms:
             return None
-        best = max(self.topics, key=lambda topic: self._score(topic, terms))
+        names = lambda topic: bool(topic.saved_key and topic.title_terms) and topic.title_terms <= terms  # noqa: E731
+        best = max(self.topics, key=lambda topic: (self._score(topic, terms), names(topic)))
         shared = best.terms & terms
         coverage = sum(map(self.weight, shared)) / sum(map(self.weight, terms))
-        specific = len(shared) >= 2 or any(self.counts[t] == 1 for t in shared)
+        specific = len(shared) >= 2 or any(self.counts[t] == 1 for t in shared) or names(best)
         return best if specific and coverage >= MIN_COVERAGE else None
 
     def mentions(self, topic: Topic, terms: frozenset[str]) -> bool:
@@ -165,6 +176,18 @@ def _passages(text: str, size: int = 6):
             sentences = [s for s in _SENTENCE_END.split(" ".join(lines)) if s]
             for start in range(0, len(sentences), size):
                 yield page, section_heading, sentences[start : start + size]
+
+
+def document_topic(key: str, title: str, text: str) -> dict:
+    """Treat a whole document as one topic, for a quiz about notes that have no syllabus."""
+    passages = [
+        {"document": key, "page": page, "text": sentence}
+        for page, _, sentences in _passages(text) for sentence in sentences
+    ]
+    return {
+        "key": f"document {key}", "title": title, "unit": "", "paper_count": 0, "questions": [], "notes_status": "covered", "notes": [],
+        "quiz": NOT_TESTED, "passages": passages, "syllabus_text": "",
+    }
 
 
 def _page_of(question: str, pages: list[tuple[int, str]]) -> int | None:
@@ -206,13 +229,15 @@ def _priority(topic: Topic, total_papers: int, quiz: dict) -> str:
     return "study_first" if asked * 2 >= total_papers and quiz["level"] != "strong" else "review"
 
 
-def build_evidence_map(syllabus: dict, papers: dict, notes: dict, results: dict | None = None) -> dict:
+def build_evidence_map(syllabus: dict, papers: dict, notes: dict, results: dict | None = None, saved: list[Topic] | None = None) -> dict:
     """Each library argument maps a document key to {"text": ...}. The same keys identify the evidence.
 
-    `results` holds quiz results by topic key, from services.mastery.
+    `results` holds quiz results by topic key, from services.mastery. `saved` holds topics that are not in a syllabus file.
     """
     results = results or {}
     topics = read_topics(syllabus)
+    known = {t.key for t in topics}
+    topics += [t for t in saved or [] if t.key not in known]
     texts = [doc["text"] for shelf in (syllabus, papers, notes) for doc in shelf.values()]
     matcher = _Matcher(topics, find_acronyms(texts))
 

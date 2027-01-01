@@ -32,7 +32,7 @@ export default function Revision() {
   let content;
   if (analysis.error) content = <ErrorState error={analysis.error} onRetry={analysis.reload} />;
   else if (!data) content = <LoadingBlock label="Analysing papers" rows={6} />;
-  else if (!data.total_papers) content = <EmptyState icon={FileQuestion} title="No past papers yet" action={<Button to={`/${role}/knowledge`}>Add past papers</Button>}>Upload question papers and choose “Past papers” as the type.</EmptyState>;
+  else if (!data.total_papers) content = <EmptyState icon={FileQuestion} title="No past papers yet" action={<Button to={`/${role}/knowledge-library`}>Add past papers</Button>}>Upload question papers and choose “Past papers” as the type.</EmptyState>;
   else
     content = (
       <>

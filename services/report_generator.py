@@ -124,6 +124,30 @@ def generate_answer_pdf(question: str, answer: str, marks: str, subject: str = "
     return buf.getvalue()
 
 
+def generate_note_pdf(title: str, content: str, sources: list[str]) -> bytes:
+    """A study note as an A4 PDF. Raises ValueError for writing systems the built-in fonts cannot show."""
+    try:
+        f"{title}{content}{''.join(sources)}".encode("cp1252")
+    except UnicodeEncodeError as exc:
+        raise ValueError("The PDF fonts cannot show some of these characters.") from exc
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm, title=title)
+    styles = _get_base_styles()
+    story = [Paragraph(escape(title), styles["title"]), HRFlowable(width="100%", thickness=1, color=rl_colors.HexColor("#0284C7"), spaceAfter=10)]
+    for line in map(str.strip, content.splitlines()):
+        if line.startswith("#"):
+            story.append(Paragraph(escape(line.lstrip("#").strip()), styles["section"]))
+        elif line[:2] in ("- ", "* "):
+            story.append(Paragraph(f"• {_markup(line[2:])}", styles["bullet"]))
+        elif line:
+            story.append(Paragraph(_markup(line), styles["body"]))
+    if sources:
+        story.append(Paragraph("Sources", styles["section"]))
+        story += [Paragraph(f"• {escape(source)}", styles["bullet"]) for source in sources]
+    doc.build(story)
+    return buf.getvalue()
+
+
 def generate_plan_pdf(
     plan_text: str, subjects: list, exam_date=None, days_left: int = 0, title: str = "Master Study Timetable"
 ) -> bytes:

@@ -42,10 +42,8 @@ function Header() {
 }
 
 const FOOTER = [
-  ["Product", [["Features", "/#features"], ["How It Works", "/#how-it-works"], ["AI agents", "/#agents"], ["FAQ", "/#faq"]]],
-  ["Students", [["Exam evidence map", "/student/evidence"], ["Knowledge workspace", "/student/knowledge"], ["Study plans", "/student/roadmap"], ["Past paper analysis", "/student/revision"]]],
-  ["Faculty", [["Syllabus coverage", "/faculty/coverage"], ["Knowledge library", "/faculty/library"], ["Question papers", "/faculty/question-papers"]]],
-  ["Company", [["About", "/#about"], ["Privacy policy", "/privacy"], ["Terms of service", "/terms"]]],
+  ["Study", [["Subjects", "/student/subjects"], ["Past papers", "/student/evidence"], ["Quizzes", "/student/assessments"]]],
+  ["About", [["How it works", "/#how-it-works"], ["FAQ", "/#faq"], ["Privacy policy", "/privacy"], ["Terms of service", "/terms"]]],
 ];
 
 function Footer() {
@@ -58,13 +56,13 @@ function Footer() {
           <p className="mt-4 max-w-sm text-sm leading-6 font-medium">{BRAND.title}</p>
           <p className="mt-2 max-w-sm text-sm leading-6 text-muted">{BRAND.tagline}</p>
         </div>
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-8">
           {FOOTER.map(([title, links]) => (
             <nav key={title} aria-label={title}>
               <h2 className="mb-2 text-sm">{title}</h2>
               <ul>
                 {links.map(([label, to]) => <li key={label}><Link to={to} className={link}>{label}</Link></li>)}
-                {title === "Company" && (
+                {title === "About" && (
                   <>
                     <li><a href={`${BRAND.github}/issues`} className={link}>Contact (GitHub)</a></li>
                     <li><a href={BRAND.github} className={link}>Source code</a></li>

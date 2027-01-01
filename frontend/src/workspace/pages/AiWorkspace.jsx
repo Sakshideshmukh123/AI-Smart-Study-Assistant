@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, Select, Tabs, Textarea } from "../../components/ui";
 import Markdown from "../../components/Markdown";
 import { api } from "../../lib/api";
-import { PLANNED_AGENTS } from "../../landing/content";
 import { DocumentList, Downloads, NeedsGemini, UploadPanel } from "../shared";
 import { useWorkspace } from "../WorkspaceContext";
 
@@ -28,7 +27,6 @@ export function RunState({ state }) {
 const AGENTS = [
   { value: "study", label: "Study Agent", hint: "Uses tools to search your files, analyse papers and build plans." },
   { value: "answer", label: "Answer Writer", hint: "Writes an exam answer from your documents with Gemini." },
-  ...PLANNED_AGENTS.map((a) => ({ value: a.name, label: `${a.name} (planned)`, disabled: true })),
 ];
 const EXAMPLES = ["Find repeated questions in my past papers and build a 7-day study plan", "Search my notes for K-Means"];
 

@@ -16,7 +16,7 @@ export function useLoad(load) {
   }, [load]);
   useEffect(() => {
     reload();
-    return () => void latest.current++;
+    return () => { latest.current += 1; };
   }, [reload]);
   return { ...state, reload };
 }
@@ -29,9 +29,22 @@ export function useAction(action) {
     try {
       const data = await action(...args);
       setState({ data, loading: false });
+      return data;
     } catch (error) {
       setState({ error, loading: false });
     }
   };
   return { ...state, run };
+}
+
+/** Like useLoad, for a request that depends on filters. Searches wait until typing stops. */
+export function useSearch(load, filters, delay = 250) {
+  const key = JSON.stringify(filters);
+  const [settled, setSettled] = useState(key);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(key), delay);
+    return () => clearTimeout(timer);
+  }, [key, delay]);
+  const call = useCallback(() => load(JSON.parse(settled)), [load, settled]);
+  return useLoad(call);
 }

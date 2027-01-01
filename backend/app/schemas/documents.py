@@ -1,11 +1,13 @@
 """Request and response shapes for documents and question analysis."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, ClassVar, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+from backend.app.schemas.common import Patch, Saved, Tag, unique_tags
 
 
 class DocumentCategory(StrEnum):
@@ -14,24 +16,45 @@ class DocumentCategory(StrEnum):
     NOTES = "notes"
 
 
-class DocumentSummary(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class DocumentStatus(StrEnum):
+    UPLOADED = "uploaded"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
 
-    id: UUID
+
+class DocumentSummary(Saved):
     category: DocumentCategory
     filename: str
+    file_type: str
+    file_size: int | None = Field(description="Empty for files saved before originals were kept")
+    status: DocumentStatus
+    processing_error: str | None
     pages: int
+    subject_id: UUID | None
+    folder: str
+    tags: list[str]
+    is_favorite: bool
+    has_original: bool
     created_at: datetime
-
-    @field_validator("created_at")
-    @classmethod
-    def _as_utc(cls, value: datetime) -> datetime:
-        # SQLite does not store the time zone. The app always saves UTC.
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    last_opened_at: datetime | None
 
 
 class DocumentDetail(DocumentSummary):
     text: str
+
+
+class DocumentPatch(Patch):
+    clearable: ClassVar[set[str]] = {"subject_id"}
+
+    filename: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=250)] | None = None
+    category: DocumentCategory | None = None
+    subject_id: UUID | None = None
+    folder: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    tags: list[Tag] | None = Field(None, max_length=20)
+    is_favorite: bool | None = None
+
+    _tags = field_validator("tags")(lambda value: unique_tags(value) if value else value)
 
 
 class PaperReference(BaseModel):
